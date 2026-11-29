@@ -81,8 +81,7 @@ jobs:
           MARCH7TH_CLOUD_GAME_ENABLE: "true"
           MARCH7TH_BROWSER_HEADLESS_ENABLE: "true"
           MARCH7TH_BROWSER_TYPE: "chromium"
-          MARCH7TH_BROWSER_PATH: "/usr/bin/chromium"
-          MARCH7TH_DRIVER_PATH: "/usr/bin/chromedriver"
+          # 浏览器/驱动路径由脚本自动探测（Ubuntu 24.04 的 chromium 可能是 snap）
 
       - name: 上传验证日志
         if: always()

@@ -35,8 +35,8 @@ log "架构: $(uname -m)"
 log "--- 平台识别 ---"
 PLATFORM=$(python -c "
 import sys; sys.path.insert(0,'.')
-from module.game.cloud import cloud_game
-print(cloud_game._get_platform_dir())
+from module.game.cloud import CloudGameController
+print(CloudGameController._get_platform_dir())
 " 2>&1 | tee -a "$RESULT")
 log "平台目录: $PLATFORM"
 if echo "$PLATFORM" | grep -q 'arm64'; then
@@ -60,17 +60,34 @@ fi
 
 # 4. Selenium 驱动系统 chromium（最关键）
 log "--- Selenium 冒烟测试（系统 chromium）---"
+# 自动探测真实浏览器/驱动路径（Ubuntu 24.04 的 chromium 可能是 snap 包装）
+log "which chromium: $(which chromium chromium-browser 2>/dev/null | head -1)"
+log "which chromedriver: $(which chromedriver 2>/dev/null | head -1)"
 python - <<'PY' 2>&1 | tee -a "$RESULT"
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
-import os
+import os, shutil
+
+def find_bin(names, fallback):
+    for n in names:
+        p = shutil.which(n)
+        if p:
+            return p
+    return fallback
+
+browser = os.environ.get("MARCH7TH_BROWSER_PATH") or find_bin(
+    ["chromium", "chromium-browser", "google-chrome"], "/usr/bin/chromium")
+driver = os.environ.get("MARCH7TH_DRIVER_PATH") or find_bin(
+    ["chromedriver"], "/usr/bin/chromedriver")
+print("使用浏览器:", browser)
+print("使用驱动:", driver)
 
 opts = Options()
-opts.binary_location = os.environ.get("MARCH7TH_BROWSER_PATH", "/usr/bin/chromium")
+opts.binary_location = browser
 for a in ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]:
     opts.add_argument(a)
-svc = Service(os.environ.get("MARCH7TH_DRIVER_PATH", "/usr/bin/chromedriver"))
+svc = Service(driver)
 try:
     d = webdriver.Chrome(service=svc, options=opts)
     d.get("data:text/html,<title>m7a-arm64-ok</title><h1>OK</h1>")
