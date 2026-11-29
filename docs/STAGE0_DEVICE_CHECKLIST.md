@@ -43,6 +43,7 @@ apt update && apt install -y \
   fonts-noto-cjk
 chromium --version
 ```
+> 若你的容器是 **Ubuntu 24.04**，`libasound2` 要改成 `libasound2t64`；Debian 12 用上面的 `libasound2` 即可。
 
 ### ④ 装 Python + uv
 ```sh

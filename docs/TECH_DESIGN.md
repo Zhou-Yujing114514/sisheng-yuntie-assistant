@@ -82,6 +82,10 @@
 
 ## 四、实施路线图（按依赖顺序）
 
+> **阶段 0 执行方式**：采用 GitHub 云构建（免费 arm64 runner `ubuntu-24.04-arm`），
+> 见 `.github/workflows/stage0-arm64.yml` + `scripts/stage0_verify.sh`。
+> 真机 proot 环境另需按 `STAGE0_DEVICE_CHECKLIST.md` 验证。
+
 ### 阶段 0 · 可行性验证（最高优先级，先做）
 - [ ] 在 arm64 Linux 容器里跑通三月七助手源码 + 系统 chromium
 - [ ] 验证 `python main.py --status` 识别 `control_backend: cloud`
