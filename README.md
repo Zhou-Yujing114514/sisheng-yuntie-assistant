@@ -60,6 +60,9 @@
 
 ## 快速开始
 
+0. **已构建 APK**：本仓库交付物 `四生云铁助手_v0.1.0_android.apk`（41MB，arm64/armeabi/x86_64 三架构，
+   SHA256 `0edc3eecc57d7dc5be859c48ff21053db8696f37db7353f4f7d1b181c40ab79b`），可直接安装。
+   亦可在 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品自行重构建。
 1. **拿 APK**：进入 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品，安装到设备。
 2. **安装前置**：设备上先装 Termux，并执行 `pkg update && pkg install -y proot-distro git curl` 与 `termux-setup-storage`。
 3. **初始化**：打开 App，按 6 步向导操作；第②步「一键安装」会下发容器脚本，等待拉取完成。
