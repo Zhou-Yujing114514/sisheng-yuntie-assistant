@@ -110,7 +110,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('① ${_titles[0]}', style: Theme.of(context).textTheme.headline6),
+            Text('① ${_titles[0]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('选择要安装的 Linux 发行版（Arm64），镜像从清华源/阿里源加速拉取。只使用 root 单账号。'),
             const SizedBox(height: 16),
@@ -132,7 +132,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('② ${_titles[1]}', style: Theme.of(context).textTheme.headline6),
+            Text('② ${_titles[1]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('从源码部署三月七助手（跟随官方更新），内置 arm64 浏览器与 OCR 模型。点击下方按钮下发安装指令。'),
             const SizedBox(height: 12),
@@ -156,7 +156,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('③ ${_titles[2]}', style: Theme.of(context).textTheme.headline6),
+            Text('③ ${_titles[2]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('安装 XFCE 桌面 + TigerVNC，固定分辨率 1920×1080 强制横屏。VNC 客户端已内置，无需额外下载。'),
             const SizedBox(height: 16),
@@ -180,7 +180,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('④ ${_titles[3]}', style: Theme.of(context).textTheme.headline6),
+            Text('④ ${_titles[3]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('进入 VNC 画面，启动助手图形界面，出现二维码后用手机米游社 APP 扫码登录。App 不收集任何账号密码。'),
             const SizedBox(height: 12),
@@ -204,7 +204,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('⑤ ${_titles[4]}', style: Theme.of(context).textTheme.headline6),
+            Text('⑤ ${_titles[4]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('初始化完成后清理安装缓存与临时镜像包。XFCE 与 TigerVNC 会保留，确保 VNC 模式可用。'),
             const Spacer(),
@@ -217,7 +217,7 @@ class _WizardPageState extends State<WizardPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text('⑥ ${_titles[5]}', style: Theme.of(context).textTheme.headline6),
+            Text('⑥ ${_titles[5]}', style: AppTheme.title),
             const SizedBox(height: 12),
             const Text('为保证容器常驻，需要授权：通知权限、保持后台运行、文件存储权限。'),
             const SizedBox(height: 16),

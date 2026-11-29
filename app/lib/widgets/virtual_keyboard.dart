@@ -52,11 +52,15 @@ class VirtualKeyboard extends StatelessWidget {
                         width: _keyWidth(k),
                         height: 34,
                         child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            primary: const Color(0xFF33415F),
-                            onPrimary: Colors.white,
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
+                          style: ButtonStyle(
+                            backgroundColor: MaterialStateProperty.all<Color>(
+                                const Color(0xFF33415F)),
+                            foregroundColor:
+                                MaterialStateProperty.all<Color>(Colors.white),
+                            padding: MaterialStateProperty.all<EdgeInsetsGeometry>(
+                                EdgeInsets.zero),
+                            minimumSize:
+                                MaterialStateProperty.all<Size>(Size.zero),
                           ),
                           onPressed: () => Bridge.sendKey(k),
                           child: Text(

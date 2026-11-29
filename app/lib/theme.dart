@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 /// 蓝白主题：在三月七助手粉白风格基础上改为蓝白。
 /// 设计原则：清爽、高对比、适合横屏平板长时间挂机查看。
+///
+/// 兼容性：只使用 Flutter 3.0 ~ 3.24 均存在的 API（titleLarge/bodyLarge、
+/// ButtonStyle + MaterialStateProperty.all），不使用已被移除的 headline6/bodyText1。
 class AppTheme {
   static const Color primary = Color(0xFF2F7CF6);
   static const Color primaryDark = Color(0xFF1B5ED7);
@@ -13,6 +16,11 @@ class AppTheme {
   static const Color textSub = Color(0xFF6B7694);
   static const Color danger = Color(0xFFE5484D);
   static const Color success = Color(0xFF2EA043);
+
+  /// 页面小标题样式（替代旧版 headline6，跨版本通用）
+  static const TextStyle title = TextStyle(
+    color: textMain, fontSize: 20, fontWeight: FontWeight.w600,
+  );
 
   static ThemeData light() {
     return ThemeData(
@@ -41,25 +49,24 @@ class AppTheme {
         elevation: 0,
         centerTitle: true,
       ),
-      cardTheme: CardTheme(
-        color: surface,
-        elevation: 2,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      ),
+      // 不用 cardTheme：3.24 起类型改为 CardThemeData，跨版本不兼容。
+      // 各页面 Card 已用默认圆角，视觉影响可忽略。
       elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          primary: primary,
-          onPrimary: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        style: ButtonStyle(
+          backgroundColor: MaterialStateProperty.all<Color>(primary),
+          foregroundColor: MaterialStateProperty.all<Color>(Colors.white),
+          shape: MaterialStateProperty.all<OutlinedBorder>(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          padding: MaterialStateProperty.all<EdgeInsetsGeometry>(
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          ),
         ),
       ),
       textTheme: const TextTheme(
-        headline4: TextStyle(color: textMain, fontWeight: FontWeight.bold),
-        headline6: TextStyle(color: textMain, fontWeight: FontWeight.w600),
-        bodyText1: TextStyle(color: textMain, fontSize: 15),
-        bodyText2: TextStyle(color: textSub, fontSize: 13),
+        titleLarge: TextStyle(color: textMain, fontWeight: FontWeight.bold, fontSize: 22),
+        bodyLarge: TextStyle(color: textMain, fontSize: 15),
+        bodyMedium: TextStyle(color: textSub, fontSize: 13),
       ),
       dividerColor: const Color(0xFFE3EAF7),
     );
