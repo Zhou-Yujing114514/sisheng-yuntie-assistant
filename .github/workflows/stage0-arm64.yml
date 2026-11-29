@@ -62,17 +62,20 @@ jobs:
         working-directory: m7a
         run: uv sync --only-group docker
 
-      - name: 下载 OCR 模型 + 编译 i18n
+      - name: 下载 OCR 模型 + 编译 i18n（尽力而为，不阻断核心验证）
         working-directory: m7a
         run: |
-          # --only-group docker 未带入 include 的 i18n 组，显式补装 polib
-          uv pip install polib
-          python -m tools.i18n compile
-          M7A_DATA_DIR=/tmp/m7a-build-data python build.py --task ocr
-          rm -rf /tmp/m7a-build-data
+          # i18n/OCR 不是 arm64 浏览器链路验证的必需项，失败不中断
+          uv run --only-group i18n python -m tools.i18n compile || echo "::warning::i18n 编译跳过（不影响阶段0核心验证）"
+          uv run --only-group docker python build.py --task ocr || echo "::warning::OCR 下载跳过（不影响阶段0核心验证）"
+          rm -rf /tmp/m7a-build-data || true
 
       - name: 运行阶段 0 验证脚本
         working-directory: m7a
+        # 让脚本里的 python 指向 uv sync 创建的 .venv
+        run: |
+          export PATH="$GITHUB_WORKSPACE/m7a/.venv/bin:$PATH"
+          bash "$GITHUB_WORKSPACE/scripts/stage0_verify.sh"
         env:
           # 按官方 entrypoint.sh 的 arm64 分支设置
           MARCH7TH_CLOUD_GAME_ENABLE: "true"
@@ -80,7 +83,6 @@ jobs:
           MARCH7TH_BROWSER_TYPE: "chromium"
           MARCH7TH_BROWSER_PATH: "/usr/bin/chromium"
           MARCH7TH_DRIVER_PATH: "/usr/bin/chromedriver"
-        run: bash "$GITHUB_WORKSPACE/scripts/stage0_verify.sh"
 
       - name: 上传验证日志
         if: always()
