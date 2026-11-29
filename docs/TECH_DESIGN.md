@@ -88,24 +88,24 @@
 
 ### 阶段 0 · 可行性验证（最高优先级，先做）
 
-**云端已验证结论（GitHub arm64 runner，run 46276947838）：**
+**✅ 云端已全部通过（GitHub arm64 runner，run 46277786641，结论 `STAGE0_PASS`）：**
 
 | 检查项 | 结果 |
 |---|---|
-| 架构 `aarch64` | ✅ |
-| 平台目录识别 `linux-arm64` | ✅ |
+| 架构 `aarch64` / 平台目录 `linux-arm64` | ✅ |
 | 版本 v2026.11.30 | ✅ |
 | 28 个任务列表（含货币战争） | ✅ |
 | `control_backend: cloud`（云游戏后端） | ✅ |
-| Selenium 驱动浏览器 | ⏳ 验证中——Ubuntu 24.04 的 snap chromium 驱动失败，改用 Playwright 独立 chromium 重试 |
+| Selenium 驱动 arm64 Chrome 打开页面（`SMOKE_TEST_OK`） | ✅ |
 
-> 关键判断：**arm64 上助手本体完全可用**，唯一障碍是 Ubuntu 24.04 的 snap chromium 环境问题（Debian/proot 真机不会有此问题）。
+> 关键结论：**arm64 链路完全可用**。浏览器用 Chrome for Testing 官方 `linux-arm64` 包
+> （chrome + chromedriver 版本配套）即可驱动，详见 `ARM64_BROWSER_NOTES.md`。
 
 - [x] 在 arm64 Linux 上跑通三月七助手源码
 - [x] 验证 `python main.py --status` 识别 `control_backend: cloud`
-- [ ] 验证 chromium 能被 Selenium 驱动（进行中）
-- [ ] 验证米游社扫码登录在真机网络下可完成（真机清单）
-- **浏览器驱动这关过了 → 可进入阶段 1**
+- [x] 验证 arm64 Chrome 能被 Selenium 驱动
+- [ ] 验证米游社扫码登录在真机网络下可完成（真机清单，云端无法验证）
+- **云端阶段 0 通过 → 可进入阶段 1；真机验证并行进行**
 
 ### 阶段 1 · 容器与初始化脚本
 - [ ] proot-distro 安装三发行版的脚本（国内源）

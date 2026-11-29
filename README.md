@@ -1,9 +1,11 @@
 # 四生云铁助手（Android 版）
 
+![Stage0 · arm64 可行性验证](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/stage0-arm64.yml/badge.svg)
+
 > 帮助 Android 8/9/10 的"封闭"定制系统（如 Seewo 学生平板）用户，通过 Arm64 Linux 容器运行三月七小助手（星铁代肝工具）。
 
-**状态：🚧 早期设计阶段** — 目前已完成需求规格与技术方案，代码骨架待实现。
-**前置验证**：arm64 容器运行助手 + 云游戏浏览器尚未实测通过（见 `docs/TECH_DESIGN.md` 阶段 0）。
+**状态：✅ 阶段 0 云端验证通过** — arm64 上助手本体 + 浏览器链路已实测可用（run 46277786641，`STAGE0_PASS`）。
+**下一步**：阶段 1 容器脚本；真机 Termux proot 验证并行进行。代码骨架待实现。
 
 ---
 
@@ -41,7 +43,8 @@
 | [需求规格书](docs/REQUIREMENTS.md) | 手写稿转录的完整需求（5 项已全部确认，需求冻结） |
 | [技术方案](docs/TECH_DESIGN.md) | 架构、选型、实施路线、风险登记 |
 | [阶段 0 真机验证清单](docs/STAGE0_DEVICE_CHECKLIST.md) | 在 XP31A / Termux proot 上验证 arm64 链路 |
-| [阶段 0 云验证工作流](.github/workflows/stage0-arm64.yml) | GitHub 免费 arm64 runner 自动验证 |
+| [阶段 0 云验证工作流](.github/workflows/stage0-arm64.yml) | GitHub 免费 arm64 runner 自动验证（✅ 已通过） |
+| [arm64 浏览器踩坑记录](docs/ARM64_BROWSER_NOTES.md) | snap/Selenium Manager/驱动版本问题与解法 |
 
 **仓库原名** `yuntie-assistant`，已更名为 `sisheng-yuntie-assistant`（与项目名对齐）。
 
