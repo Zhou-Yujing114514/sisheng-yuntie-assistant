@@ -105,12 +105,15 @@ class MainActivity : FlutterActivity() {
 
     private fun requestPermissions() {
         val needed = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+        // 用数值/字符串常量，避免依赖高版本 compileSdk 才有的 TIRAMISU/POST_NOTIFICATIONS 符号
+        val api33 = 33
+        val postNotifications = "android.permission.POST_NOTIFICATIONS"
+        if (Build.VERSION.SDK_INT >= api33 &&
+            ContextCompat.checkSelfPermission(this, postNotifications)
             != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            needed.add(postNotifications)
         }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+        if (Build.VERSION.SDK_INT < api33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
             != PackageManager.PERMISSION_GRANTED) {
             needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
