@@ -31,7 +31,8 @@ jobs:
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          # 锁定 3.24.5：API 与本项目代码兼容（新版 3.5x 移除了 headline6/CardTheme 等）
+          flutter-version: '3.24.5'
           cache: true
 
       - name: 显示工具版本
