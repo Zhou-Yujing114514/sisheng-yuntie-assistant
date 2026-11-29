@@ -1,4 +1,4 @@
-# 云铁助手（Yuntie Assistant）Android 版
+# 四生云铁助手（Android 版）
 
 > 帮助 Android 8/9/10 的"封闭"定制系统（如 Seewo 学生平板）用户，通过 Arm64 Linux 容器运行三月七小助手（星铁代肝工具）。
 
