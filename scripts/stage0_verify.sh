@@ -79,12 +79,17 @@ def find_playwright_chrome():
     return cands[0] if cands else ""
 
 # 优先级：环境变量 > Playwright 独立 chromium > 系统非 snap 浏览器
-browser = os.environ.get("MARCH7TH_BROWSER_PATH") or find_playwright_chrome() or find_bin(
+pw_chrome = find_playwright_chrome()
+browser = os.environ.get("MARCH7TH_BROWSER_PATH") or pw_chrome or find_bin(
     ["chromium", "chromium-browser", "google-chrome"], "/usr/bin/chromium")
-# 驱动：优先环境变量，否则让 Selenium Manager 自动匹配（不传 Service）
-driver = os.environ.get("MARCH7TH_DRIVER_PATH") or find_bin(["chromedriver"])
+# 驱动策略：
+# - Playwright chromium 版本较新，apt 的 chromedriver 版本不匹配 → 交给 Selenium Manager 自动匹配
+# - 仅当用系统浏览器且未指定环境变量时，才用系统 chromedriver
+driver = os.environ.get("MARCH7TH_DRIVER_PATH")
+if not driver and not pw_chrome:
+    driver = find_bin(["chromedriver"])
 print("使用浏览器:", browser)
-print("使用驱动:", driver or "(Selenium Manager 自动)")
+print("使用驱动:", driver or "(Selenium Manager 自动匹配)")
 
 opts = Options()
 opts.binary_location = browser

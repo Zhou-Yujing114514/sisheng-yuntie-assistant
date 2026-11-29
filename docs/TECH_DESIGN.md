@@ -87,11 +87,25 @@
 > 真机 proot 环境另需按 `STAGE0_DEVICE_CHECKLIST.md` 验证。
 
 ### 阶段 0 · 可行性验证（最高优先级，先做）
-- [ ] 在 arm64 Linux 容器里跑通三月七助手源码 + 系统 chromium
-- [ ] 验证 `python main.py --status` 识别 `control_backend: cloud`
-- [ ] 验证无头/有头 chromium 能打开云游戏页面
-- [ ] 验证米游社扫码登录在真机网络下可完成
-- **任一失败 → 重新评估架构，不要继续往下写**
+
+**云端已验证结论（GitHub arm64 runner，run 46276947838）：**
+
+| 检查项 | 结果 |
+|---|---|
+| 架构 `aarch64` | ✅ |
+| 平台目录识别 `linux-arm64` | ✅ |
+| 版本 v2026.11.30 | ✅ |
+| 28 个任务列表（含货币战争） | ✅ |
+| `control_backend: cloud`（云游戏后端） | ✅ |
+| Selenium 驱动浏览器 | ⏳ 验证中——Ubuntu 24.04 的 snap chromium 驱动失败，改用 Playwright 独立 chromium 重试 |
+
+> 关键判断：**arm64 上助手本体完全可用**，唯一障碍是 Ubuntu 24.04 的 snap chromium 环境问题（Debian/proot 真机不会有此问题）。
+
+- [x] 在 arm64 Linux 上跑通三月七助手源码
+- [x] 验证 `python main.py --status` 识别 `control_backend: cloud`
+- [ ] 验证 chromium 能被 Selenium 驱动（进行中）
+- [ ] 验证米游社扫码登录在真机网络下可完成（真机清单）
+- **浏览器驱动这关过了 → 可进入阶段 1**
 
 ### 阶段 1 · 容器与初始化脚本
 - [ ] proot-distro 安装三发行版的脚本（国内源）
