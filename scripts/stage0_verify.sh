@@ -58,38 +58,43 @@ else
   log "[FAIL] 未识别到 cloud 后端"; FAILED=1
 fi
 
-# 4. Selenium 驱动系统 chromium（最关键）
-log "--- Selenium 冒烟测试（系统 chromium）---"
-# 自动探测真实浏览器/驱动路径（Ubuntu 24.04 的 chromium 可能是 snap 包装）
-log "which chromium: $(which chromium chromium-browser 2>/dev/null | head -1)"
-log "which chromedriver: $(which chromedriver 2>/dev/null | head -1)"
+# 4. Selenium 驱动 chromium（最关键）
+log "--- Selenium 冒烟测试（chromium）---"
 python - <<'PY' 2>&1 | tee -a "$RESULT"
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.chrome.service import Service
-import os, shutil
+import os, shutil, glob
 
-def find_bin(names, fallback):
+def find_bin(names, fallback=""):
     for n in names:
         p = shutil.which(n)
-        if p:
+        if p and "/snap/" not in p:   # 排除 Ubuntu 24.04 的 snap 过渡包
             return p
     return fallback
 
-browser = os.environ.get("MARCH7TH_BROWSER_PATH") or find_bin(
+def find_playwright_chrome():
+    cands = glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome"))
+    cands += glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-linux*/headless_shell"))
+    return cands[0] if cands else ""
+
+# 优先级：环境变量 > Playwright 独立 chromium > 系统非 snap 浏览器
+browser = os.environ.get("MARCH7TH_BROWSER_PATH") or find_playwright_chrome() or find_bin(
     ["chromium", "chromium-browser", "google-chrome"], "/usr/bin/chromium")
-driver = os.environ.get("MARCH7TH_DRIVER_PATH") or find_bin(
-    ["chromedriver"], "/usr/bin/chromedriver")
+# 驱动：优先环境变量，否则让 Selenium Manager 自动匹配（不传 Service）
+driver = os.environ.get("MARCH7TH_DRIVER_PATH") or find_bin(["chromedriver"])
 print("使用浏览器:", browser)
-print("使用驱动:", driver)
+print("使用驱动:", driver or "(Selenium Manager 自动)")
 
 opts = Options()
 opts.binary_location = browser
 for a in ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]:
     opts.add_argument(a)
-svc = Service(driver)
 try:
-    d = webdriver.Chrome(service=svc, options=opts)
+    if driver:
+        d = webdriver.Chrome(service=Service(driver), options=opts)
+    else:
+        d = webdriver.Chrome(options=opts)  # Selenium Manager 自动找/下驱动
     d.get("data:text/html,<title>m7a-arm64-ok</title><h1>OK</h1>")
     print("页面标题:", d.title)
     print("页面内容:", d.find_element("tag name", "h1").text)
@@ -100,7 +105,7 @@ except Exception as e:
     raise
 PY
 if grep -q 'SMOKE_TEST_OK' "$RESULT"; then
-  log "[PASS] arm64 系统 chromium 可被 Selenium 驱动"
+  log "[PASS] arm64 chromium 可被 Selenium 驱动"
 else
   log "[FAIL] chromium 驱动失败"; FAILED=1
 fi

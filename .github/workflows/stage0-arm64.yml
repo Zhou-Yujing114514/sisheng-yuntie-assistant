@@ -62,6 +62,16 @@ jobs:
         working-directory: m7a
         run: uv sync --only-group docker
 
+      - name: 安装独立 Chromium（Playwright，绕开 Ubuntu 24.04 的 snap chromium）
+        working-directory: m7a
+        run: |
+          # Ubuntu 24.04 的 apt chromium 是 snap 过渡包，Selenium 无法驱动
+          # 用 Playwright 下载独立 chromium（arm64 原生 + 匹配驱动）
+          uv pip install playwright
+          uv run playwright install chromium --with-deps || uv run playwright install chromium
+          echo "=== Playwright chromium 路径 ==="
+          find "$HOME/.cache/ms-playwright" -type f -name chrome -o -name headless_shell 2>/dev/null | head -5
+
       - name: 下载 OCR 模型 + 编译 i18n（尽力而为，不阻断核心验证）
         working-directory: m7a
         run: |
