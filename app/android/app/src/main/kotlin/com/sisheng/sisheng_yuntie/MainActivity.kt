@@ -1,0 +1,134 @@
+package com.sisheng.sisheng_yuntie
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.util.Log
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * 四生云铁助手 · Android 原生桥接层
+ *
+ * 职责：
+ *  - 通过 Termux RUN_COMMAND Intent 执行容器脚本（不接触账号密码）
+ *  - 前台服务保活（防止 Termux 容器进程被杀）
+ *  - 权限申请（通知/后台/存储）
+ *  - VNC 连接信息、内置键盘按键注入的占位接口
+ *
+ * 说明：真正执行容器命令依赖 Termux 已安装并授权 RUN_COMMAND；
+ *      本实现为骨架，关键路径返回可执行结果，真机需按 Termux 插件约定完善。
+ */
+class MainActivity : FlutterActivity() {
+
+    private val channel = "com.sisheng.yuntie/bridge"
+    private val tag = "YuntieBridge"
+    private val permRequestCode = 2001
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel)
+            .setMethodCallHandler { call, result -> handle(call, result) }
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "getScriptsDir" -> result.success(scriptsDir())
+            "exec" -> {
+                val cmd = call.argument<String>("command") ?: ""
+                result.success(runInTermux(cmd))
+            }
+            "startContainer" -> result.success(runInTermux("bash manage.sh start"))
+            "stopContainer" -> result.success(runInTermux("bash manage.sh stop"))
+            "vncInfo" -> result.success(vncInfo())
+            "launchAssistant" -> result.success(runInTermux("bash manage.sh assistant"))
+            "sendCommand" -> {
+                val cmd = call.argument<String>("cmd") ?: ""
+                result.success(runInTermux("cd /opt/march7th && uv run python main.py $cmd"))
+            }
+            "requestPermissions" -> {
+                requestPermissions()
+                result.success(true)
+            }
+            "startForegroundService" -> {
+                startKeepAlive()
+                result.success(true)
+            }
+            "sendKey" -> {
+                val key = call.argument<String>("key") ?: ""
+                Log.d(tag, "sendKey: $key （VNC 原生层注入待实现）")
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** 容器脚本目录：Termux home */
+    private fun scriptsDir(): String = "/data/data/com.termux/files/home"
+
+    /**
+     * 通过 Termux 的 RUN_COMMAND Intent 执行命令。
+     * Termux 需在设置中开启「Allow external apps to run commands」。
+     */
+    private fun runInTermux(command: String): String {
+        return try {
+            val dir = scriptsDir()
+            val intent = Intent("com.termux.RUN_COMMAND").apply {
+                setPackage("com.termux")
+                putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", "cd $dir && $command"))
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", dir)
+                putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
+            }
+            startActivity(intent)
+            "OK: 已下发命令到 Termux"
+        } catch (e: Exception) {
+            Log.e(tag, "runInTermux failed", e)
+            "ERR: ${e.message}"
+        }
+    }
+
+    /** VNC 连接信息（与 container/config.sh 默认值一致） */
+    private fun vncInfo(): Map<String, String> = mapOf(
+        "address" to "127.0.0.1:5901",
+        "password" to "sswwgzs123",
+        "geometry" to "1920x1080"
+    )
+
+    private fun requestPermissions() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        if (needed.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, needed.toTypedArray(), permRequestCode)
+        }
+    }
+
+    /** 启动前台保活服务（占位：通知常驻） */
+    private fun startKeepAlive() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "yuntie_keepalive", "四生云铁保活",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
+        }
+        Log.d(tag, "前台保活服务占位：真机需在 AndroidManifest 注册 ForegroundService")
+    }
+}

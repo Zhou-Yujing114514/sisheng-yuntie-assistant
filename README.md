@@ -1,11 +1,17 @@
 # 四生云铁助手（Android 版）
 
 ![Stage0 · arm64 可行性验证](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/stage0-arm64.yml/badge.svg)
+![Stage1 · 容器脚本自检](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/stage1-scripts.yml/badge.svg)
+![Build · Android APK](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/build-apk.yml/badge.svg)
 
 > 帮助 Android 8/9/10 的"封闭"定制系统（如 Seewo 学生平板）用户，通过 Arm64 Linux 容器运行三月七小助手（星铁代肝工具）。
 
-**状态：✅ 阶段 0 云端验证通过** — arm64 上助手本体 + 浏览器链路已实测可用（run 46277786641，`STAGE0_PASS`）。
-**下一步**：阶段 1 容器脚本；真机 Termux proot 验证并行进行。代码骨架待实现。
+**状态：✅ 阶段 0 / 1 / 2 均已完成：**
+- **阶段 0**：arm64 助手本体 + 浏览器链路云端实测通过（`STAGE0_PASS`）。
+- **阶段 1**：容器部署脚本套件完成（6 步初始化 + 管理 CLI），自检通过（`STAGE1_PASS`）。
+- **阶段 2**：Flutter App 骨架完成，`flutter analyze` 零问题、`flutter test` 通过；
+  可安装的 release APK 由 [Build · Android APK](.github/workflows/build-apk.yml) 云构建产出。
+- **待真机验证**：米游社扫码登录、Termux proot 实跑（云端无法替代，见真机清单）。
 
 ---
 
@@ -45,8 +51,20 @@
 | [阶段 0 真机验证清单](docs/STAGE0_DEVICE_CHECKLIST.md) | 在 XP31A / Termux proot 上验证 arm64 链路 |
 | [阶段 0 云验证工作流](.github/workflows/stage0-arm64.yml) | GitHub 免费 arm64 runner 自动验证（✅ 已通过） |
 | [arm64 浏览器踩坑记录](docs/ARM64_BROWSER_NOTES.md) | snap/Selenium Manager/驱动版本问题与解法 |
+| [容器脚本套件](container/README.md) | 6 步初始化 + 管理 CLI（阶段 1 产物） |
+| [阶段 1 自检工作流](.github/workflows/stage1-scripts.yml) | 容器脚本语法/逻辑自检（✅ 已通过） |
+| [Flutter App 源码](app/) | 蓝白主题 / 向导 / VNC / 仪表盘（阶段 2 产物） |
+| [APK 云构建工作流](.github/workflows/build-apk.yml) | 云端产出可安装的 release APK |
 
 **仓库原名** `yuntie-assistant`，已更名为 `sisheng-yuntie-assistant`（与项目名对齐）。
+
+## 快速开始
+
+1. **拿 APK**：进入 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品，安装到设备。
+2. **安装前置**：设备上先装 Termux，并执行 `pkg update && pkg install -y proot-distro git curl` 与 `termux-setup-storage`。
+3. **初始化**：打开 App，按 6 步向导操作；第②步「一键安装」会下发容器脚本，等待拉取完成。
+4. **扫码登录**：进入 VNC 画面，启动助手图形界面，用米游社 APP 扫码（App 不接触账号密码）。
+5. **日常使用**：主页选「VNC 直接处理」或「代理仪表盘」。
 
 ---
 
@@ -60,4 +78,5 @@
 
 ## 开发路线
 
-见 `docs/TECH_DESIGN.md` 第四节。**阶段 0 可行性验证未通过前，不建议投入后续开发。**
+见 `docs/TECH_DESIGN.md` 第四节。阶段 0（可行性）/ 阶段 1（容器脚本）/ 阶段 2（App 骨架）已完成；
+剩余为**真机验证**（扫码登录、proot 实跑）与按需打磨（VNC 引擎原生注入、终端页完善）。

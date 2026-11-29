@@ -107,29 +107,33 @@
 - [ ] 验证米游社扫码登录在真机网络下可完成（真机清单，云端无法验证）
 - **云端阶段 0 通过 → 可进入阶段 1；真机验证并行进行**
 
-### 阶段 1 · 容器与初始化脚本
-- [ ] proot-distro 安装三发行版的脚本（国内源）
-- [ ] 助手源码部署脚本（git clone + uv sync + OCR）
-- [ ] XFCE + TigerVNC 安装与自启配置（1920×1080）
-- [ ] 中文环境配置
-- [ ] 清理逻辑：仅删安装缓存，**保留 XFCE + TigerVNC 程序**（✅ 用户确认"不删了"）
+### 阶段 1 · 容器与初始化脚本 ✅ 已完成
+- [x] proot-distro 安装三发行版的脚本（国内源）— `container/lib/distro.sh`
+- [x] 助手源码部署脚本（git clone + uv sync + OCR）— `container/lib/assistant.sh`
+- [x] XFCE + TigerVNC 安装与自启配置（1920×1080）— `container/lib/desktop.sh`
+- [x] 中文环境配置（字体 + locale）— `container/lib/distro.sh`
+- [x] 清理逻辑：仅删安装缓存，**保留 XFCE + TigerVNC** — `container/lib/cleanup.sh`
+- [x] 统一入口 `install.sh` + 管理 CLI `manage.sh`
+- [x] 云自检 `STAGE1_PASS`（`scripts/stage1_verify.sh`）
 
-### 阶段 2 · Flutter App 骨架
-- [ ] 项目初始化、蓝白主题、响应式布局
-- [ ] 首次启动向导（6 步初始化流程）
-- [ ] 权限申请（通知/后台/存储）
-- [ ] 前台服务保活
+### 阶段 2 · Flutter App 骨架 ✅ 已完成
+- [x] 项目初始化、蓝白主题、响应式布局（手机/平板自适应）— `app/lib/theme.dart`、`home.dart`
+- [x] 首次启动向导（6 步初始化流程）— `app/lib/pages/wizard.dart`
+- [x] 权限申请（通知/后台/存储）— `app/lib/pages/wizard.dart` + `MainActivity.kt`
+- [x] 前台服务保活桥接 — `app/lib/services/bridge.dart` + `MainActivity.kt`
+- [x] `flutter analyze` 零问题、`flutter test` 通过
+- [x] APK 云构建工作流 — `.github/workflows/build-apk.yml`
 
-### 阶段 3 · VNC 与仪表盘
-- [ ] bVNC 移植 / VNC 客户端集成
-- [ ] 模式 A：全屏 VNC
-- [ ] 模式 B：代理仪表盘（顶部预览窗 + 指令按钮 + 终端页）
-- [ ] 内置电脑键盘切换
+### 阶段 3 · VNC 与仪表盘 ✅ 主体完成（原生注入待真机）
+- [x] 模式 A：全屏 VNC 页面骨架 + 内置电脑键盘 — `app/lib/pages/vnc.dart`、`virtual_keyboard.dart`
+- [x] 模式 B：代理仪表盘（顶部预览窗 + 指令按钮 + 终端页）— `app/lib/pages/dashboard.dart`
+- [x] 内置电脑键盘切换逻辑
+- [ ] bVNC 原生视图注入 / 按键注入（需真机集成，当前为桥接占位）
 
-### 阶段 4 · 文案与合规
-- [ ] 用户协议、隐私政策
-- [ ] 首次使用提示框 + "不再提示"逻辑
-- [ ] README（含固定密码说明）
+### 阶段 4 · 文案与合规 ✅ 已完成
+- [x] 用户协议、隐私政策 — `TERMS.md`、`PRIVACY.md` + App 内展示
+- [x] 首次使用提示框 + "不再提示"逻辑 — `app/lib/widgets/notice_dialog.dart`
+- [x] README（含固定密码说明）
 
 ---
 

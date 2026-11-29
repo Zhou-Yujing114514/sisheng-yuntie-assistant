@@ -1,0 +1,46 @@
+# 阶段 1 · 容器脚本自检（GitHub 云构建）
+#
+# 目标：校验 container/ 下的容器部署脚本语法与关键逻辑完整性。
+# 真实的 proot 容器需在真机 Termux 验证（STAGE0_DEVICE_CHECKLIST），
+# 云端验证聚焦"脚本本身正确、逻辑齐全、清理不误删"。
+
+name: Stage1 · 容器脚本自检
+
+on:
+  push:
+    paths:
+      - '.github/workflows/stage1-scripts.yml'
+      - 'container/**'
+      - 'scripts/stage1_verify.sh'
+  workflow_dispatch:
+
+jobs:
+  stage1-scripts:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 显示架构
+        run: |
+          echo "架构: $(uname -m)"
+
+      - name: shellcheck（可选，失败不中断）
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          shellcheck container/*.sh container/lib/*.sh scripts/stage1_verify.sh || true
+
+      - name: 运行阶段 1 自检脚本
+        run: bash scripts/stage1_verify.sh
+
+      - name: 上传自检日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage1-scripts-logs
+          path: stage1-result.txt
+          if-no-files-found: ignore

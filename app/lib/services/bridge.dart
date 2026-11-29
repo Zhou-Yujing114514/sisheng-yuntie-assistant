@@ -1,0 +1,101 @@
+import 'package:flutter/services.dart';
+
+/// 与 Android 原生层通信的桥接层。
+/// 原生侧负责：调用 Termux RUN_COMMAND Intent / 前台服务 / VNC 连接 / 权限申请。
+/// App 侧只发指令、拿状态，不接触账号密码。
+class Bridge {
+  static const MethodChannel _channel = MethodChannel('com.sisheng.yuntie/bridge');
+
+  /// 容器脚本目录（由原生侧解析 Termux 文件目录）
+  static Future<String> get scriptsDir async {
+    try {
+      return await _channel.invokeMethod<String>('getScriptsDir') ?? '';
+    } on PlatformException {
+      return '';
+    }
+  }
+
+  /// 执行容器脚本命令，返回输出。例如 "bash manage.sh status"
+  static Future<String> exec(String command) async {
+    try {
+      return await _channel.invokeMethod<String>('exec', {'command': command}) ?? '';
+    } on PlatformException catch (e) {
+      return 'ERR: ${e.message}';
+    }
+  }
+
+  /// 启动容器 + VNC（对应 install.sh 完成后的日常启动）
+  static Future<bool> startContainer() async {
+    try {
+      return await _channel.invokeMethod<bool>('startContainer') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static Future<bool> stopContainer() async {
+    try {
+      return await _channel.invokeMethod<bool>('stopContainer') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// 获取容器/助手/VNC 状态，返回 JSON 字符串
+  static Future<String> status() async => exec('bash manage.sh status');
+
+  /// VNC 连接信息
+  static Future<Map<String, dynamic>> vncInfo() async {
+    try {
+      final m = await _channel.invokeMethod<Map<dynamic, dynamic>>('vncInfo');
+      return m?.cast<String, dynamic>() ?? <String, dynamic>{};
+    } on PlatformException {
+      return <String, dynamic>{};
+    }
+  }
+
+  /// 在 VNC 内启动助手图形界面
+  static Future<bool> launchAssistant() async {
+    try {
+      return await _channel.invokeMethod<bool>('launchAssistant') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// 向容器内助手发送代理指令（模式 B）
+  static Future<bool> sendCommand(String cmd) async {
+    try {
+      return await _channel.invokeMethod<bool>('sendCommand', {'cmd': cmd}) ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// 申请权限（通知/后台/存储）
+  static Future<bool> requestPermissions() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestPermissions') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// 启动前台保活服务
+  static Future<bool> startForegroundService() async {
+    try {
+      return await _channel.invokeMethod<bool>('startForegroundService') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// 内置电脑键盘：发送一个按键到 VNC（原生侧注入）
+  static Future<void> sendKey(String key) async {
+    try {
+      await _channel.invokeMethod<void>('sendKey', {'key': key});
+    } on PlatformException {
+      // ignore
+    }
+  }
+}

@@ -1,0 +1,29 @@
+// 冒烟测试：验证 App 能启动并渲染启动页。
+// 完整交互测试需在真机/模拟器上进行（涉及 MethodChannel 与容器脚本）。
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sisheng_yuntie/main.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    // mock SharedPreferences，避免测试环境缺少插件通道
+    const MethodChannel('plugins.flutter.io/shared_preferences')
+        .setMockMethodCallHandler((MethodCall call) async {
+      if (call.method == 'getAll') return <String, Object>{};
+      return null;
+    });
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
+
+  testWidgets('App 启动显示四生云铁助手', (WidgetTester tester) async {
+    await tester.pumpWidget(const YuntieApp());
+    // 启动页渲染出标题
+    expect(find.text('四生云铁助手'), findsWidgets);
+    // 消费 900ms 定时跳转，避免 pending timer 导致测试失败
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+  });
+}

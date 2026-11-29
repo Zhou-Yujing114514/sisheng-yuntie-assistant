@@ -1,0 +1,22 @@
+name: sisheng_yuntie
+description: 四生云铁助手 Android 版 —— 帮助 Android 8/9/10 定制系统通过 Arm64 Linux 容器运行三月七小助手。
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ">=2.17.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.5
+  # 首次提示框「不再提示」与初始化状态的本地持久化
+  shared_preferences: ^2.0.15
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^2.0.0
+
+flutter:
+  uses-material-design: true

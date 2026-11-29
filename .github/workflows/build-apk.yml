@@ -1,0 +1,64 @@
+# 四生云铁助手 · Android APK 云构建
+#
+# 在 GitHub 免费 ubuntu runner 上构建可安装的 release APK。
+# 沙箱无 Android SDK，故出包放到云端完成。
+# 产物：CI 制品 apk-release（下载后即可安装到 XP31A 等设备）
+
+name: Build · Android APK
+
+on:
+  push:
+    paths:
+      - '.github/workflows/build-apk.yml'
+      - 'app/**'
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 设置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 设置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 显示工具版本
+        run: |
+          flutter --version
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+
+      - name: 拉取依赖
+        working-directory: app
+        run: flutter pub get
+
+      - name: 静态分析
+        working-directory: app
+        run: flutter analyze
+
+      - name: 运行测试
+        working-directory: app
+        run: flutter test
+
+      - name: 构建 release APK
+        working-directory: app
+        run: flutter build apk --release
+
+      - name: 上传 APK 制品
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-release
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
