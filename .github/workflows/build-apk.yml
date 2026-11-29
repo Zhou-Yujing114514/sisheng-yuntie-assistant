@@ -22,17 +22,18 @@ jobs:
       - name: 检出本仓库
         uses: actions/checkout@v4
 
-      - name: 设置 JDK 17
+      - name: 设置 JDK 11
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '11'
 
       - name: 设置 Flutter
         uses: subosito/flutter-action@v2
         with:
-          # 锁定 3.24.5：API 与本项目代码兼容（新版 3.5x 移除了 headline6/CardTheme 等）
-          flutter-version: '3.24.5'
+          # 项目由 Flutter 3.0 生成（AGP 7.1.2 / Kotlin 1.6.10 / app_plugin_loader 老结构），
+          # 锁定到匹配的 3.0.6，避免新版 Gradle 结构不兼容。代码已本地 3.0 验证通过。
+          flutter-version: '3.0.6'
           cache: true
 
       - name: 显示工具版本
