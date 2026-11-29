@@ -62,15 +62,24 @@ jobs:
         working-directory: m7a
         run: uv sync --only-group docker
 
-      - name: 安装独立 Chromium（Playwright，绕开 Ubuntu 24.04 的 snap chromium）
+      - name: 下载 Chrome for Testing（官方 arm64 版，chrome + chromedriver 配套）
         working-directory: m7a
         run: |
-          # Ubuntu 24.04 的 apt chromium 是 snap 过渡包，Selenium 无法驱动
-          # 用 Playwright 下载独立 chromium（arm64 原生 + 匹配驱动）
-          uv pip install playwright
-          uv run playwright install chromium --with-deps || uv run playwright install chromium
-          echo "=== Playwright chromium 路径 ==="
-          find "$HOME/.cache/ms-playwright" -type f -name chrome -o -name headless_shell 2>/dev/null | head -5
+          # Ubuntu 24.04 的 apt chromium 是 snap 过渡包，Selenium 无法驱动；
+          # Selenium Manager 也不支持 linux/aarch64 自动下驱动。
+          # 方案：直接用 Google Chrome for Testing 的 linux-arm64 chrome + chromedriver（版本天然匹配）
+          JSON=$(curl -sL https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json)
+          VER=$(echo "$JSON" | python3 -c "import sys,json;print(json.load(sys.stdin)['channels']['Stable']['version'])")
+          CHROME_URL=$(echo "$JSON" | python3 -c "import sys,json;d=json.load(sys.stdin)['channels']['Stable']['downloads']['chrome'];print([x['url'] for x in d if x['platform']=='linux-arm64'][0])")
+          DRIVER_URL=$(echo "$JSON" | python3 -c "import sys,json;d=json.load(sys.stdin)['channels']['Stable']['downloads']['chromedriver'];print([x['url'] for x in d if x['platform']=='linux-arm64'][0])")
+          echo "Chrome for Testing 版本: $VER"
+          curl -sL -o chrome.zip "$CHROME_URL" && unzip -q chrome.zip
+          curl -sL -o driver.zip "$DRIVER_URL" && unzip -q driver.zip
+          chmod +x chrome-linux-arm64/chrome chromedriver-linux-arm64/chromedriver
+          echo "MARCH7TH_BROWSER_PATH=$PWD/chrome-linux-arm64/chrome" >> $GITHUB_ENV
+          echo "MARCH7TH_DRIVER_PATH=$PWD/chromedriver-linux-arm64/chromedriver" >> $GITHUB_ENV
+          ./chrome-linux-arm64/chrome --version
+          ./chromedriver-linux-arm64/chromedriver --version
 
       - name: 下载 OCR 模型 + 编译 i18n（尽力而为，不阻断核心验证）
         working-directory: m7a
