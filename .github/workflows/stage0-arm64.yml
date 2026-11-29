@@ -65,6 +65,8 @@ jobs:
       - name: 下载 OCR 模型 + 编译 i18n
         working-directory: m7a
         run: |
+          # --only-group docker 未带入 include 的 i18n 组，显式补装 polib
+          uv pip install polib
           python -m tools.i18n compile
           M7A_DATA_DIR=/tmp/m7a-build-data python build.py --task ocr
           rm -rf /tmp/m7a-build-data
