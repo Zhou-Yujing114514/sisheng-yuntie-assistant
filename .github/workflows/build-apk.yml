@@ -33,7 +33,7 @@ jobs:
         with:
           # 项目由 Flutter 3.0 生成（AGP 7.1.2 / Kotlin 1.6.10 / app_plugin_loader 老结构），
           # 锁定到匹配的 3.0.6，避免新版 Gradle 结构不兼容。代码已本地 3.0 验证通过。
-          flutter-version: '3.0.6'
+          flutter-version: '3.0.5'
           cache: true
 
       - name: 显示工具版本
