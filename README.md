@@ -38,8 +38,12 @@
 
 | 文档 | 内容 |
 |---|---|
-| [需求规格书](docs/REQUIREMENTS.md) | 手写稿转录的完整需求，含 5 个待澄清问题 |
+| [需求规格书](docs/REQUIREMENTS.md) | 手写稿转录的完整需求（5 项已全部确认，需求冻结） |
 | [技术方案](docs/TECH_DESIGN.md) | 架构、选型、实施路线、风险登记 |
+| [阶段 0 真机验证清单](docs/STAGE0_DEVICE_CHECKLIST.md) | 在 XP31A / Termux proot 上验证 arm64 链路 |
+| [阶段 0 云验证工作流](.github/workflows/stage0-arm64.yml) | GitHub 免费 arm64 runner 自动验证 |
+
+**仓库原名** `yuntie-assistant`，已更名为 `sisheng-yuntie-assistant`（与项目名对齐）。
 
 ---
 

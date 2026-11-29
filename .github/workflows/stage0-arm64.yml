@@ -1,0 +1,91 @@
+# 阶段 0 · arm64 可行性验证（GitHub 云构建）
+#
+# 目标：在 GitHub 免费提供的原生 arm64 runner (ubuntu-24.04-arm) 上验证
+#       三月七助手 + 系统 chromium 能否在 arm64 Linux 上跑通。
+# 对应文档：docs/TECH_DESIGN.md 第四节「阶段 0」
+#
+# 触发：push / PR / 手动 workflow_dispatch
+
+name: Stage0 · arm64 可行性验证
+
+on:
+  push:
+    paths:
+      - '.github/workflows/stage0-arm64.yml'
+      - 'scripts/stage0_verify.sh'
+  workflow_dispatch:
+
+jobs:
+  stage0-arm64:
+    # GitHub 公开仓库免费提供原生 arm64 runner，4核16G，无需 qemu 模拟
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 显示架构与环境
+        run: |
+          echo "架构: $(uname -m)"
+          echo "系统: $(cat /etc/os-release | grep PRETTY_NAME)"
+          python3 --version
+
+      - name: 安装系统依赖（chromium + 驱动 + 图像库）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            chromium chromium-driver \
+            libgl1 libglib2.0-0 libnss3 libfontconfig1 \
+            libx11-6 libx11-xcb1 libxcb1 libxcomposite1 \
+            libxdamage1 libxrandr2 libxkbcommon0 \
+            libatk1.0-0 libatk-bridge2.0-0 libcups2 \
+            libdrm2 libgbm1 libasound2 \
+            libpangocairo-1.0-0 libpango-1.0-0 libgtk-3-0 \
+            fonts-liberation fonts-noto-cjk
+          echo "chromium: $(chromium --version)"
+          echo "chromedriver: $(chromedriver --version)"
+
+      - name: 安装 uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.15"
+
+      - name: 克隆三月七助手源码
+        run: |
+          git clone --depth 1 https://github.com/moesnow/March7thAssistant.git m7a
+          cd m7a
+          git submodule update --init --recursive --depth 1
+          echo "源码版本: $(git rev-parse --short HEAD)"
+
+      - name: 安装 Python 依赖（docker 组，无 GUI/Windows 专属包）
+        working-directory: m7a
+        run: uv sync --only-group docker
+
+      - name: 下载 OCR 模型 + 编译 i18n
+        working-directory: m7a
+        run: |
+          python -m tools.i18n compile
+          M7A_DATA_DIR=/tmp/m7a-build-data python build.py --task ocr
+          rm -rf /tmp/m7a-build-data
+
+      - name: 运行阶段 0 验证脚本
+        working-directory: m7a
+        env:
+          # 按官方 entrypoint.sh 的 arm64 分支设置
+          MARCH7TH_CLOUD_GAME_ENABLE: "true"
+          MARCH7TH_BROWSER_HEADLESS_ENABLE: "true"
+          MARCH7TH_BROWSER_TYPE: "chromium"
+          MARCH7TH_BROWSER_PATH: "/usr/bin/chromium"
+          MARCH7TH_DRIVER_PATH: "/usr/bin/chromedriver"
+        run: bash "$GITHUB_WORKSPACE/scripts/stage0_verify.sh"
+
+      - name: 上传验证日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stage0-arm64-logs
+          path: |
+            m7a/logs/
+            stage0-result.txt
+          if-no-files-found: ignore
