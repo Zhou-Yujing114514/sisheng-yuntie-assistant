@@ -60,10 +60,10 @@
 
 ## 快速开始
 
-0. **已构建 APK**：本仓库交付物 `四生云铁助手_v0.1.0_android.apk`（41MB，arm64/armeabi/x86_64 三架构，
-   SHA256 `0edc3eecc57d7dc5be859c48ff21053db8696f37db7353f4f7d1b181c40ab79b`），可直接安装。
-   亦可在 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品自行重构建。
-1. **拿 APK**：进入 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品，安装到设备。
+0. **已构建 APK**：可直接从 [Release v0.1.0 直链](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/releases/download/v0.1.0/sisheng-yuntie-assistant-v0.1.0.apk) 下载安装（44MB，arm64/armeabi/x86_64 三架构，
+   SHA256 `4d501c4848d63118ee7ce4e223fb8b562da0705536cbb9fda09574f44db92333`，2026-11-30 重建版，含方向自适应/加密日志/协议同意/实时滚动/换源升级/后台保活/上游跟踪/原创图标）。
+   亦可在 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品。
+1. **拿 APK**：点击上方 Release 直链，或进入 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品。
 2. **安装前置**：设备上先装 Termux，并执行 `pkg update && pkg install -y proot-distro git curl` 与 `termux-setup-storage`。
 3. **初始化**：打开 App，按 6 步向导操作；第②步「一键安装」会下发容器脚本，等待拉取完成。
 4. **扫码登录**：进入 VNC 画面，启动助手图形界面，用米游社 APP 扫码（App 不接触账号密码）。
