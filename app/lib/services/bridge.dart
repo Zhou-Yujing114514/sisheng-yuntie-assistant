@@ -44,6 +44,16 @@ class Bridge {
   /// 获取容器/助手/VNC 状态，返回 JSON 字符串
   static Future<String> status() async => exec('bash manage.sh status');
 
+  /// 读取安装日志尾部（需求⑥：实时滚动显示进度/Error）。
+  /// 原生侧从 /sdcard/yuntie-install.log 读取最后 N 行；失败返回空串。
+  static Future<String> readInstallLog({int lines = 80}) async {
+    try {
+      return await _channel.invokeMethod<String>('readInstallLog', {'lines': lines}) ?? '';
+    } on PlatformException {
+      return '';
+    }
+  }
+
   /// VNC 连接信息
   static Future<Map<String, dynamic>> vncInfo() async {
     try {

@@ -16,14 +16,30 @@ setup_assistant() {
     || die "uv 安装失败"
 
   # ---- 拉取源码（含子模块）----
+  # 需求⑤：跟随官方更新，不定死版本；每次安装都尝试更新并记录版本，
+  # 以便上游为适配星铁更新而变动时我们能同步跟进，避免依赖/指令报错。
   if in_container "test -d ${M7A_DIR}/.git"; then
-    log "助手源码已存在，执行更新 ..."
-    in_container "cd ${M7A_DIR} && git pull --ff-only ${M7A_REF} || true"
+    log "助手源码已存在，检查并跟进上游更新 ..."
+    local old_head new_head
+    old_head="$(in_container "cd ${M7A_DIR} && git rev-parse --short HEAD 2>/dev/null" || true)"
+    in_container "cd ${M7A_DIR} && git fetch origin ${M7A_REF} && git pull --ff-only origin ${M7A_REF}" \
+      || warn "上游更新失败（保留现有版本，稍后可重试 manage.sh update）"
+    new_head="$(in_container "cd ${M7A_DIR} && git rev-parse --short HEAD 2>/dev/null" || true)"
+    if [ "$old_head" != "$new_head" ]; then
+      log "助手已更新：$old_head → $new_head（需重新 uv sync）"
+      in_container "cd ${M7A_DIR} && uv sync --only-group docker" || warn "更新后依赖同步失败"
+    else
+      log "助手已是最新版本（$new_head）"
+    fi
   else
     log "克隆助手源码（含子模块）..."
     in_container "git clone --depth 1 --recurse-submodules --shallow-submodules -b ${M7A_REF} ${M7A_REPO} ${M7A_DIR}" \
       || die "助手源码克隆失败"
   fi
+
+  # 记录当前版本到本地文件，便于审计/排障
+  in_container "cd ${M7A_DIR} && echo \"\$(git rev-parse HEAD) \$(git log -1 --format=%cd --date=iso) origin/${M7A_REF}\" > /root/yuntie-m7a-version.txt" \
+    || warn "版本记录写入失败（非致命）"
 
   # ---- Python 依赖（docker 组，无 GUI/Windows 专属包）----
   log "同步 Python 依赖 ..."

@@ -19,6 +19,13 @@ class _SplashPageState extends State<SplashPage> {
 
   Future<void> _route() async {
     await Future<void>.delayed(const Duration(milliseconds: 900));
+    // 需求③：先看协议是否已同意，未同意先进同意页
+    final bool agreed = await Prefs.agreementAccepted();
+    if (!mounted) return;
+    if (!agreed) {
+      await Navigator.of(context).pushReplacementNamed('/agreement');
+      return;
+    }
     final bool done = await Prefs.isInitialized();
     if (!mounted) return;
     await Navigator.of(context).pushReplacementNamed(done ? '/home' : '/wizard');

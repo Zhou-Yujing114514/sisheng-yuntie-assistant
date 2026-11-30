@@ -8,6 +8,8 @@
 #   shell     进入容器交互 shell
 #   logs      查看安装日志
 #   assistant 在容器内启动三月七助手（图形界面，需在 VNC 内运行）
+#   update    跟进三月七助手上游更新（Git pull + 依赖同步）
+#   version   查看当前助手版本
 
 set -uo pipefail
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,6 +25,8 @@ usage() {
   shell      进入容器交互 shell
   assistant  在容器内启动助手图形界面（先 start）
   logs       查看安装/运行日志
+  update     跟进三月七助手上游更新（不定死版本，随官方适配星铁）
+  version    查看当前助手版本/commit
 
   环境变量：DISTRO=debian|ubuntu|alpine（默认 debian）
 EOF
@@ -65,6 +69,32 @@ EOF
     ;;
   logs)
     tail -n 80 "$LOG_FILE" 2>/dev/null || echo "暂无日志: $LOG_FILE"
+    ;;
+  version)
+    if in_container "test -f /root/yuntie-m7a-version.txt"; then
+      in_container "cat /root/yuntie-m7a-version.txt"
+    elif in_container "test -d ${M7A_DIR}/.git"; then
+      in_container "cd ${M7A_DIR} && git log -1 --format='%H %cd %s' --date=iso"
+    else
+      warn "助手未部署，无版本信息"
+    fi
+    ;;
+  update)
+    log "跟进三月七助手上游更新 ..."
+    if ! in_container "test -d ${M7A_DIR}/.git"; then die "助手未部署，请先 install.sh"; fi
+    local old_head new_head
+    old_head="$(in_container "cd ${M7A_DIR} && git rev-parse --short HEAD" || true)"
+    in_container "cd ${M7A_DIR} && git fetch origin ${M7A_REF} && git pull --ff-only origin ${M7A_REF}" \
+      || die "上游更新失败（可能有本地改动，请检查）"
+    new_head="$(in_container "cd ${M7A_DIR} && git rev-parse --short HEAD" || true)"
+    if [ "$old_head" != "$new_head" ]; then
+      log "已更新 $old_head → $new_head，同步依赖 ..."
+      in_container "cd ${M7A_DIR} && uv sync --only-group docker" || warn "依赖同步失败"
+      in_container "cd ${M7A_DIR} && echo \"\$(git rev-parse HEAD) \$(git log -1 --format=%cd --date=iso) origin/${M7A_REF}\" > /root/yuntie-m7a-version.txt" || true
+      ok "更新完成（建议重新下载 OCR/浏览器资源：install.sh --step=② 部署助手）"
+    else
+      ok "已是最新版本（$new_head）"
+    fi
     ;;
   -h|--help|help)
     usage

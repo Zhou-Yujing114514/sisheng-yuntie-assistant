@@ -114,3 +114,50 @@
 | 5 | "不再提示"勾选逻辑？ | **正常逻辑** | 勾选后不再弹，未勾选则每次弹 |
 
 > 状态：需求已冻结，可进入阶段 0 可行性验证。
+
+---
+
+## 六、贰次附加需求（2026-11-30，用户手写补充）
+
+> 来源：用户四页手写补充文档「11月30日贰次附加」。共 11 条 + 流程记录 + 风险提示。
+> 原则：**本补充内容仅在本地文档记录，不上传 GitHub**（用户明确要求优质手写方案不上传）。
+> 用户已拍板两点：① 方向逻辑改为「全局自由旋转 + 仅 VNC 锁横屏」；② 加密用方案 2b（真非对称加密，私钥独立交用户保管）。
+
+### 6.1 逐条需求与落地状态
+
+| # | 需求 | 状态 | 落地说明 |
+|---|---|---|---|
+| ① | 完整日志存储机制：Download 下建 `QGS-Fe-log` 文件夹放日志；非对称加密；用户发日志时 AI 能解开 | ✅ 本轮已落地（代码） | 新增 `lib/services/logger.dart`：AES-256-CBC 加密正文 + RSA-2048-OAEP(内置公钥)加密 AES 密钥；原生加 `getDownloadDir`；私钥+解密方法写成 TXT 交用户（方案 2b）。**未出包**。 |
+| ② | README.md 加参考仓库地址（Termux / ServerBox / 三月七小助手等），注明本仓库由 WorkBuddy AI 辅助完成并打广告 | ✅ 已落地（2026-11-30） | README 新增「致谢与参考仓库」章节，列 5 个参考仓库 + WorkBuddy AI 辅助声明与广告 |
+| ③ | 用户协议 + 隐私政策加进软件让用户同意，而非只放仓库 | ✅ 已落地（2026-11-30） | 新增 `pages/agreement.dart` 同意页（勾选后才能进），splash 首启分流；kTerms/kPrivacy 抽到 constants.dart |
+| ④ | 仓库内称呼"您/用户"酌情替换为"开拓者/开拓者们" | ✅ 已落地（2026-11-30） | TERMS.md/PRIVACY.md/README.md 中指代使用者的"你/用户"改为"开拓者"（专有名词保留） |
+| ⑤ | 跟踪三月七小助手上游更新，不能定死版本；在其适配星铁更新时跟进，防依赖/指令报错 | ✅ 已落地（2026-11-30） | assistant.sh 每次 fetch+pull 并记录版本；manage.sh 新增 `update`/`version` 命令 |
+| ⑥ | 初始化安装 proot / XFCE / TigerVNC 时，下部留实时滚动代码操作区，看进度和 Error | ✅ 已落地（2026-11-30） | Bridge 加 readInstallLog + 原生读取 /sdcard/yuntie-install.log；wizard Timer 每 1.5s 轮询并自动滚到底部 |
+| ⑦ | Ubuntu/Debian 装好跑 `apt update && apt upgrade`；Alpine 跑 `apk update && apk upgrade`（先换清华源） | ✅ 已落地（2026-11-30） | distro.sh 换源后加 update&&upgrade（DEBIAN_FRONTEND=noninteractive 自动回答 Y/N）；中文字体已有 |
+| ⑧ | 初始化下载过久用户退出软件，要在后台运行 | ✅ 已落地（2026-11-30） | KeepAliveService 前台服务真实现（START_STICKY）；main 启动保活；Termux RUN_COMMAND_BACKGROUND=true 已设 |
+| ⑨ | 防杀后台 | ✅ 已落地（2026-11-30） | 前台服务 + 电池优化白名单引导（ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS）；真机效果待验 |
+| ⑩ | 方向：正常页面随陀螺仪自由旋转；VNC 强制 1920×1080 横屏；横竖变化时 UI 排布协调、字号适应 | ✅ 本轮已落地（代码） | main.dart 改为 `DeviceOrientation.values`（自由旋转）；vnc.dart initState 锁横屏、dispose 恢复自由旋转；wizard 卡片改 `SingleChildScrollView` 防溢出。**字号自适应待真机调**。 |
+| ⑪ | 软件图标太丑，换星穹列车标识类图标（可上网扒） | ✅ 已落地（2026-11-30） | 生成原创星轨/星球风格图标（深蓝+双轨道+发光星球），替换 5 个 mipmap 密度；原创不侵权 |
+
+### 6.2 初始化流程（用户手写记录）
+
+```
+用户同意政策
+  → 用户选择容器系统
+  → 软件去清华/阿里拉镜像 → 下载并安装
+  → 换源 + apt update && apt upgrade（Alpine 用 apk）
+  → 下载优质中文字体包，安装并应用
+  → 预装软件（自动安装小助手及依赖）：先 XFCE → 再 TigerVNC → 后小助手和依赖 → 最后启动 VNC 服务 1920×1080
+  → 完成：弹出通知，汇报结果，初始化结束
+```
+
+### 6.3 风险提示（用户手写）
+
+- `apt update && apt upgrade` 会弹 `Do you want to continue? [Y/N]`，纯自动化输入 Y 不一定过关；
+- 第三方安装脚本（如 Tmoe 的 Termux 容器脚本）偏用户手操，不适合软件自动化；
+- 建议走系统包 + 清华/阿里巴巴镜像站。
+
+### 6.4 收尾说明（用户手写）
+
+> 到此不意为完结，视成果而定。用户会在完工后再给 AI 写一次附加，届时按更专业的审计报告改；
+> 工作时要不断完善软件，有好想法也可完善进去；**优质手写方案内容不允许上传 GitHub**。

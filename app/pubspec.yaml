@@ -12,6 +12,9 @@ dependencies:
   cupertino_icons: ^1.0.5
   # 首次提示框「不再提示」与初始化状态的本地持久化
   shared_preferences: ^2.0.15
+  # 日志非对称加密：锁定 5.0.1（5.0.2+ 要求 Dart>=2.18，本项目为 2.17）
+  encrypt: 5.0.1
+  pointycastle: ^3.7.3
 
 dev_dependencies:
   flutter_test:

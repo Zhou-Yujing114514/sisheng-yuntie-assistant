@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../services/bridge.dart';
+import '../services/logger.dart';
 import '../widgets/virtual_keyboard.dart';
 import '../widgets/notice_dialog.dart';
 
@@ -19,7 +21,19 @@ class _VncPageState extends State<VncPage> {
   @override
   void initState() {
     super.initState();
+    // VNC 页面强制横屏
+    SystemChrome.setPreferredOrientations(<DeviceOrientation>[
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
     _load();
+  }
+
+  @override
+  void dispose() {
+    // 离开 VNC 恢复自由旋转，正常页面随系统陀螺仪横竖自适应
+    SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -43,7 +57,10 @@ class _VncPageState extends State<VncPage> {
           IconButton(
             icon: const Icon(Icons.play_circle_outline),
             tooltip: '启动助手',
-            onPressed: () => Bridge.launchAssistant(),
+            onPressed: () async {
+              await LogService.write('vnc', '用户点击启动助手');
+              await Bridge.launchAssistant();
+            },
           ),
         ],
       ),

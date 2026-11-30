@@ -38,6 +38,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 需求⑧⑨：前台保活服务，防止初始化下载过久/日常使用时容器进程被杀 -->
+        <service
+            android:name=".KeepAliveService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false" />
         <!-- Don't delete the meta-data below. -->
         <meta-data
             android:name="flutterEmbedding"

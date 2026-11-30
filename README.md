@@ -4,7 +4,7 @@
 ![Stage1 · 容器脚本自检](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/stage1-scripts.yml/badge.svg)
 ![Build · Android APK](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/actions/workflows/build-apk.yml/badge.svg)
 
-> 帮助 Android 8/9/10 的"封闭"定制系统（如 Seewo 学生平板）用户，通过 Arm64 Linux 容器运行三月七小助手（星铁代肝工具）。
+> 帮助 Android 8/9/10 的"封闭"定制系统（如 Seewo 学生平板）上的开拓者，通过 Arm64 Linux 容器运行三月七小助手（星铁代肝工具）。
 
 **状态：✅ 阶段 0 / 1 / 2 均已完成：**
 - **阶段 0**：arm64 助手本体 + 浏览器链路云端实测通过（`STAGE0_PASS`）。
@@ -68,6 +68,23 @@
 3. **初始化**：打开 App，按 6 步向导操作；第②步「一键安装」会下发容器脚本，等待拉取完成。
 4. **扫码登录**：进入 VNC 画面，启动助手图形界面，用米游社 APP 扫码（App 不接触账号密码）。
 5. **日常使用**：主页选「VNC 直接处理」或「代理仪表盘」。
+
+---
+
+## 致谢与参考仓库
+
+本项目站在以下开源项目的肩膀上，特此列出参考仓库（开拓者可前往了解原项目）：
+
+| 项目 | 仓库 | 本项目参考点 |
+|---|---|---|
+| Termux | https://github.com/termux/termux-app | Android 上的终端环境与 proot-distro 容器基础 |
+| termux-proot-distro | https://github.com/termux/proot-distro | 免 root 运行 Arm64 Linux 发行版 |
+| ServerBox | https://github.com/lollipopkit/flutter_server_box | Flutter 服务端管理 App 的架构与仪表盘交互 |
+| 三月七小助手 | https://github.com/moesnow/March7thAssistant | 容器内部 automations 核心（本项目不 fork，跟随官方更新） |
+| bVNC / remote-desktop-clients | https://github.com/iiordanov/remote-desktop-clients | VNC 客户端原生实现参考 |
+
+> **本仓库由 WorkBuddy AI 辅助完成**——需求整理、技术方案、容器脚本、Flutter App 与云构建工作流均在 WorkBuddy 协助下产出。
+> [WorkBuddy](https://www.workbuddy.cn/) 是一款能写代码、查资料、做文档与自动化的 AI 助手，欢迎体验。
 
 ---
 

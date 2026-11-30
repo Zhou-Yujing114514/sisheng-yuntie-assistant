@@ -42,6 +42,11 @@ class MainActivity : FlutterActivity() {
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "getScriptsDir" -> result.success(scriptsDir())
+            "getDownloadDir" -> result.success(downloadDir())
+            "readInstallLog" -> {
+                val lines = call.argument<Int>("lines") ?: 80
+                result.success(readInstallLog(lines))
+            }
             "exec" -> {
                 val cmd = call.argument<String>("command") ?: ""
                 result.success(runInTermux(cmd))
@@ -59,7 +64,7 @@ class MainActivity : FlutterActivity() {
                 result.success(true)
             }
             "startForegroundService" -> {
-                startKeepAlive()
+                KeepAliveService.start(this@MainActivity)
                 result.success(true)
             }
             "sendKey" -> {
@@ -73,6 +78,21 @@ class MainActivity : FlutterActivity() {
 
     /** 容器脚本目录：Termux home */
     private fun scriptsDir(): String = "/data/data/com.termux/files/home"
+
+    /** 下载目录：日志写入 Download/QGS-Fe-log（兼容 Android 10 直接路径） */
+    private fun downloadDir(): String =
+        android.os.Environment.getExternalStoragePublicDirectory(
+            android.os.Environment.DIRECTORY_DOWNLOADS
+        )?.absolutePath ?: "/storage/emulated/0/Download"
+
+    /** 读取安装日志尾部 N 行（需求⑥：实时滚动显示进度/Error） */
+    private fun readInstallLog(lines: Int): String = try {
+        val f = java.io.File("/sdcard/yuntie-install.log")
+        if (!f.exists()) "" else f.readLines().takeLast(lines).joinToString("\n")
+    } catch (e: Exception) {
+        Log.e(tag, "readInstallLog failed", e)
+        ""
+    }
 
     /**
      * 通过 Termux 的 RUN_COMMAND Intent 执行命令。
@@ -121,17 +141,22 @@ class MainActivity : FlutterActivity() {
         if (needed.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, needed.toTypedArray(), permRequestCode)
         }
+        // 需求⑨：请求加入电池优化白名单，防止后台容器被杀
+        if (Build.VERSION.SDK_INT >= 23) {
+            try {
+                val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                    val intent = Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                    ).apply {
+                        data = android.net.Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                }
+            } catch (e: Exception) {
+                Log.w(tag, "电池优化白名单请求跳过", e)
+            }
+        }
     }
 
-    /** 启动前台保活服务（占位：通知常驻） */
-    private fun startKeepAlive() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                "yuntie_keepalive", "四生云铁保活",
-                NotificationManager.IMPORTANCE_LOW
-            )
-            getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
-        }
-        Log.d(tag, "前台保活服务占位：真机需在 AndroidManifest 注册 ForegroundService")
-    }
 }

@@ -19,6 +19,21 @@ setup_distro() {
 
   configure_mirror
 
+  # ---- 换源后系统升级（需求⑥⑦：先换源，再 update && upgrade，非交互）----
+  log "换源后升级系统包（apt/apk update && upgrade）..."
+  case "$DISTRO" in
+    debian|ubuntu)
+      # DEBIAN_FRONTEND=noninteractive + -y 自动回答 Y/N，规避自动化卡住（见风险提示）
+      in_container "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get upgrade -y --no-install-recommends" \
+        || warn "系统升级失败（不影响后续，可手动 apt-get upgrade）"
+      ;;
+    alpine)
+      in_container "apk update && apk upgrade --no-cache" \
+        || warn "系统升级失败（不影响后续，可手动 apk upgrade）"
+      ;;
+  esac
+  ok "系统包已升级到镜像源最新"
+
   # ---- 单一 root 账号 + 固定密码 ----
   log "设置 root 密码 ..."
   in_container "echo 'root:${ROOT_PASSWORD}' | chpasswd" \

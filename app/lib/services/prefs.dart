@@ -6,6 +6,7 @@ class Prefs {
   static const String _kDistro = 'distro';
   static const String _kMode = 'mode'; // 'vnc' | 'dashboard'
   static const String _kNoticePrefix = 'notice_seen_';
+  static const String _kAgreement = 'agreement_accepted'; // 用户协议/隐私是否已同意
 
   static SharedPreferences? _instance;
   static Future<SharedPreferences> get _prefs async =>
@@ -32,4 +33,10 @@ class Prefs {
 
   static Future<void> markNoticeSeen(String key) async =>
       (await _prefs).setBool(_kNoticePrefix + key, true);
+
+  /// 用户是否已同意用户协议与隐私政策（需求③：进软件先同意）
+  static Future<bool> agreementAccepted() async =>
+      (await _prefs).getBool(_kAgreement) ?? false;
+  static Future<void> setAgreementAccepted(bool v) async =>
+      (await _prefs).setBool(_kAgreement, v);
 }
