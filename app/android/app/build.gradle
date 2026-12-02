@@ -72,9 +72,11 @@ android {
     buildTypes {
         release {
             def ksEnv = System.getenv("YUNTIE_KEYSTORE")
-            // 有正式 keystore 就用正式签名；否则回退 debug（仅本地开发）
-            signingConfig (ksEnv != null && ksEnv != "" && file(ksEnv).exists())
-                ? signingConfigs.release : signingConfigs.debug
+            // 有正式 keystore 就用正式签名；否则回退 debug（仅本地开发）。
+            // 注意：三元结果必须先算进变量再赋值；Groovy 下 `signingConfig (cond) ? a : b`
+            // 会把 (cond) 当成 signingConfig 的入参并把 Boolean 强转 SigningConfig 而崩。
+            def useReleaseSigning = (ksEnv != null && ksEnv != "" && file(ksEnv).exists())
+            signingConfig = useReleaseSigning ? signingConfigs.release : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
