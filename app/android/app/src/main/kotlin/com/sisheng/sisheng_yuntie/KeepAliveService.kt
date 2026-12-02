@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+// P1-12：不使用 androidx.core.app.ServiceCompat（其 4 参数 startForeground 在旧 core 不存在）
 
 /**
  * 四生云铁助手 · 前台保活服务（需求⑧⑨：初始化下载过久/日常使用时防止容器进程被杀）
@@ -37,21 +38,15 @@ class KeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        // P1-12 修复：Android 14(API34)+ targetSdk>=34 时必须声明 foregroundServiceType，
-        // 否则 startForeground 抛 MissingForegroundServiceTypeException。
-        // 用 Compat 库按系统版本自动处理（老系统忽略 type 参数）。
-        // FOREGROUND_SERVICE_TYPE_DATA_SYNC 的数值为 0x40000000（API34 引入）。
-        // 用数值常量而非符号，兼容 compileSdk 31；老系统上 ServiceCompat 会安全忽略。
-        val typeDataSync = 0x40000000
+        // P1-12 修复：使用 Service 自带的 startForeground(id, notification)（全 API 存在）。
+        // foregroundServiceType 已在 AndroidManifest.xml 通过 android:foregroundServiceType="dataSync"
+        // 声明；本项目 targetSdk 31（Flutter 3.0.5），不会触发 Android 14 的强制类型校验。
+        // 注意：androidx.core ServiceCompat 的 4 参数 startForeground 重载在旧 core 版本不存在，
+        // 直接调用会编译失败，故不用它。
         try {
-            androidx.core.app.ServiceCompat.startForeground(
-                this, NOTIFY_ID, buildNotification(), typeDataSync
-            )
+            startForeground(NOTIFY_ID, buildNotification())
         } catch (e: Exception) {
-            android.util.Log.w("KeepAliveService", "startForeground compat", e)
-            try { startForeground(NOTIFY_ID, buildNotification()) } catch (e2: Exception) {
-                android.util.Log.e("KeepAliveService", "startForeground failed", e2)
-            }
+            android.util.Log.e("KeepAliveService", "startForeground failed", e)
         }
         logBatteryOptimizationState()
     }
