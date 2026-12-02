@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme.dart';
+import '../constants.dart';
 
 /// 关于页：版本信息 + 用户协议/隐私政策入口 + 安全须知。
 class AboutPage extends StatelessWidget {
@@ -24,7 +25,7 @@ class AboutPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
                   const Text('四生云铁助手', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppTheme.textMain)),
-                  const Text('Android 版 v0.1.0', style: TextStyle(color: AppTheme.textSub)),
+                  const Text('Android 版 v$kAppVersion', style: TextStyle(color: AppTheme.textSub)),
                 ],
               ),
             ),
@@ -47,8 +48,9 @@ class AboutPage extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                '安全须知：容器 root 密码固定为 sswwgzs123，请勿暴露到公网；'
-                '请勿删除容器内助手所需文件，否则需卸载重装。本 App 不收集账号密码。',
+                '安全须知：容器与 VNC 访问密码在首次安装时随机生成，可在向导页「VNC 连接信息」'
+                '中查看，请勿暴露到公网；请勿删除容器内助手所需文件，否则需卸载重装。'
+                '本 App 不收集账号密码。',
                 style: TextStyle(fontSize: 13, color: Color(0xFF8A5A00)),
               ),
             ),

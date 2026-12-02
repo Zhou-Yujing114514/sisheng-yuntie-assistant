@@ -8,7 +8,10 @@ source "${SETUP_DIR}/config.sh"
 
 # ---------- 日志 ----------
 _ts() { date '+%F %T'; }
-log()  { echo "[$(_ts)] $*" | tee -a "$LOG_FILE" 2>/dev/null || echo "[$(_ts)] $*"; }
+# P2-21 修复：去掉 `|| echo`（tee 失败时已输出的内容会再 echo 一遍导致重复）。
+# 先确保日志目录存在，让 tee 基本不会因目录缺失而失败。
+mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
+log()  { printf '[%s] %s\n' "$(_ts)" "$*" | tee -a "$LOG_FILE" 2>/dev/null; }
 warn() { log "WARN: $*"; }
 err()  { log "ERROR: $*" >&2; }
 die()  { err "$*"; exit 1; }

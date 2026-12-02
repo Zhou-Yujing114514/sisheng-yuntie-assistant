@@ -5,15 +5,21 @@ import '../services/prefs.dart';
 /// 用户勾选「不再提示」后下次不再弹（常规逻辑）。
 class Notice {
   /// 显示一次性提示。key 唯一标识一条提示。
+  ///
+  /// P1-15 修复：
+  ///  - 之前用 Navigator.of(context).mounted，那是 NavigatorState.mounted（几乎恒 true），形同虚设；
+  ///  - Flutter 3.0.5 没有 BuildContext.mounted，改由调用方传入 State.mounted 判断（isMounted）；
+  ///  - 调用方也已改用 addPostFrameCallback，不再依赖 await 的时序巧合。
   static Future<void> showOnce({
     required BuildContext context,
     required String key,
     required String title,
     required String message,
     String confirmText = '我知道了',
+    bool Function()? isMounted,
   }) async {
     if (await Prefs.noticeSeen(key)) return;
-    if (!Navigator.of(context).mounted) return;
+    if (isMounted != null && !isMounted()) return;
 
     bool noMore = false;
     await showDialog<void>(
@@ -59,6 +65,7 @@ class Notice {
         });
       },
     );
+    if (isMounted != null && !isMounted()) return;
     if (noMore) await Prefs.markNoticeSeen(key);
   }
 }

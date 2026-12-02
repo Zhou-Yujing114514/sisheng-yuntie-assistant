@@ -23,9 +23,16 @@ setup_distro() {
   log "换源后升级系统包（apt/apk update && upgrade）..."
   case "$DISTRO" in
     debian|ubuntu)
+      # 自愈：上次升级被中断会留下 half-configured 状态，先修复再升级
+      in_container "export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a >/dev/null 2>&1 || true"
       # DEBIAN_FRONTEND=noninteractive + -y 自动回答 Y/N，规避自动化卡住（见风险提示）
-      in_container "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get upgrade -y --no-install-recommends" \
-        || warn "系统升级失败（不影响后续，可手动 apt-get upgrade）"
+      # SKIP_UPGRADE=1 可跳过（装 XFCE 时 apt 本就会拉最新版）
+      if [ "${SKIP_UPGRADE:-0}" = "1" ]; then
+        log "SKIP_UPGRADE=1，跳过系统升级"
+      else
+        in_container "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get upgrade -y --no-install-recommends" \
+          || warn "系统升级失败（不影响后续，可手动 apt-get upgrade）"
+      fi
       ;;
     alpine)
       in_container "apk update && apk upgrade --no-cache" \
@@ -34,11 +41,16 @@ setup_distro() {
   esac
   ok "系统包已升级到镜像源最新"
 
-  # ---- 单一 root 账号 + 固定密码 ----
-  log "设置 root 密码 ..."
-  in_container "echo 'root:${ROOT_PASSWORD}' | chpasswd" \
+  # ---- 单一 root 账号 + 随机密码（P2-1）----
+  # P2-22 修复：chpasswd 用 echo 'root:$PASS' 时，若密码含单引号会破坏 shell 语法。
+  # 这里先校验密码只含 A-Za-z0-9（随机生成器已保证），从源头杜绝注入/语法破坏。
+  if ! printf '%s' "$ROOT_PASSWORD" | grep -qE '^[A-Za-z0-9]+$'; then
+    die "root 密码含非法字符（仅允许字母数字），请检查 ACCESS_ENV"
+  fi
+  log "设置 root 密码（随机生成）..."
+  in_container "printf 'root:%s\\n' '${ROOT_PASSWORD}' | chpasswd" \
     || die "设置 root 密码失败"
-  ok "root 账号就绪（密码见 config.sh）"
+  ok "root 账号就绪（密码见 \$HOME/.yuntie/access.env）"
 
   # ---- 中文环境 ----
   log "配置中文 locale 与字体 ..."

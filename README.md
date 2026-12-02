@@ -32,13 +32,10 @@
 
 ## ⚠️ 重要安全须知
 
-> **容器内 root 密码固定为：`sswwgzs123`**
->
-> VNC 密码同样为：`sswwgzs123`
->
-> - 请勿修改密码（改错可能导致无法恢复，必要时删掉 App 重装）
-> - **请勿将 VNC 服务暴露到公网**（仅本机使用）
-> - 这是为简化老设备使用而设的固定凭证，仅用于本地环境，不要在其他地方复用此密码
+> - **容器内 root 密码与 VNC 密码在首次安装时随机生成**，不再是固定值（审计修复 P2-1）。
+> - 连接信息可在向导页「VNC 连接信息」中查看，App 从容器写入的 `vnc.info` 读取。
+> - **请勿将 VNC 服务暴露到公网**（仅本机/局域网使用）。
+> - 若忘记密码，可在管理 CLI 查看，或删除 App 重装以重新生成。
 
 ---
 
@@ -54,7 +51,10 @@
 | [容器脚本套件](container/README.md) | 6 步初始化 + 管理 CLI（阶段 1 产物） |
 | [阶段 1 自检工作流](.github/workflows/stage1-scripts.yml) | 容器脚本语法/逻辑自检（✅ 已通过） |
 | [Flutter App 源码](app/) | 蓝白主题 / 向导 / VNC / 仪表盘（阶段 2 产物） |
-| [APK 云构建工作流](.github/workflows/build-apk.yml) | 云端产出可安装的 release APK |
+| [APK 云构建工作流](.github/workflows/build-apk.yml) | 云端产出可安装的 release APK（正式签名 + SHA256SUMS） |
+| [更新日志](CHANGELOG.md) | 每个版本改了什么 |
+| [私钥保管与轮换](docs/PRIVATE_KEY.md) | 加密日志私钥的保管、解密与轮换 |
+| [兼容性与最低系统版本](docs/COMPATIBILITY.md) | 最低 Android 7.0 / arm64 / 已知限制 |
 
 **仓库原名** `yuntie-assistant`，已更名为 `sisheng-yuntie-assistant`（与项目名对齐）。
 

@@ -3,6 +3,14 @@
 # 在 GitHub 免费 ubuntu runner 上构建可安装的 release APK。
 # 沙箱无 Android SDK，故出包放到云端完成。
 # 产物：CI 制品 apk-release（下载后即可安装到 XP31A 等设备）
+#
+# 审计修复（2026-12-02）：
+#   P2-15：注释版本与实际 flutter-version 对齐（均为 3.0.5，勿改成 ≥3.22，
+#          否则 targetSdkVersion 从 31 跳到 34，触发 P1-12 的 Android 14 前台服务崩溃）。
+#   P2-17：flutter analyze 改为阻断，静态错误不再放行出包。
+#   P1-11：支持正式 keystore（GitHub Secrets），未配置时回退 debug 仅供本地开发。
+#   P2-24：版本号从 pubspec.yaml 单一来源读取，经 --dart-define 注入 App。
+#   新增：生成 SHA256SUMS.txt 供下载方校验完整性。
 
 name: Build · Android APK
 
@@ -17,6 +25,10 @@ jobs:
   build-apk:
     runs-on: ubuntu-22.04
     timeout-minutes: 45
+    # P1-11：job 级 env 从 Secrets 派生，供 step 的 if 条件安全引用
+    # （secrets 上下文不可直接写在 if 中，step 级 env 在 if 求值时亦不可用）。
+    env:
+      YUNTIE_KEYSTORE_B64: ${{ secrets.YUNTIE_KEYSTORE }}
 
     steps:
       - name: 检出本仓库
@@ -32,7 +44,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           # 项目由 Flutter 3.0 生成（AGP 7.1.2 / Kotlin 1.6.10 / app_plugin_loader 老结构），
-          # 锁定到匹配的 3.0.6，避免新版 Gradle 结构不兼容。代码已本地 3.0 验证通过。
+          # 锁定 3.0.5（Dart 2.17），与 pubspec.yaml 的 sdk 约束和本地验证一致。
+          # 切勿升级到 ≥3.22：targetSdkVersion 会变 34 并触发前台服务类型崩溃。
           flutter-version: '3.0.5'
           cache: true
 
@@ -42,26 +55,61 @@ jobs:
           java -version
           echo "ANDROID_HOME=$ANDROID_HOME"
 
+      - name: 读取版本号（pubspec.yaml 单一来源）
+        id: ver
+        working-directory: app
+        run: |
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | sed -E 's/^version:[[:space:]]*//' | cut -d+ -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "构建版本: $VERSION"
+
       - name: 拉取依赖
         working-directory: app
         run: flutter pub get
 
-      - name: 静态分析（尽力而为，deprecated 提示不阻断出包）
+      - name: 静态分析（阻断，P2-17）
         working-directory: app
-        continue-on-error: true
         run: flutter analyze
 
       - name: 运行测试
         working-directory: app
         run: flutter test
 
+      - name: 准备正式签名密钥（如已配置 Secrets）
+        if: env.YUNTIE_KEYSTORE_B64 != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/keystore"
+          echo "$YUNTIE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/keystore/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/keystore/release.jks" >> "$GITHUB_ENV"
+
       - name: 构建 release APK
         working-directory: app
-        run: flutter build apk --release
+        env:
+          YUNTIE_KEYSTORE: ${{ env.KEYSTORE_PATH }}
+          YUNTIE_STORE_PASS: ${{ secrets.YUNTIE_STORE_PASS }}
+          YUNTIE_KEY_ALIAS: ${{ secrets.YUNTIE_KEY_ALIAS }}
+          YUNTIE_KEY_PASS: ${{ secrets.YUNTIE_KEY_PASS }}
+        run: |
+          if [ -n "${YUNTIE_KEYSTORE:-}" ]; then
+            echo "使用正式 keystore 签名"
+          else
+            echo "::warning::未配置正式签名 Secrets，回退 debug 签名（仅适合开发调试，不能上架）"
+          fi
+          flutter build apk --release \
+            --dart-define=APP_VERSION=${{ steps.ver.outputs.version }}
+
+      - name: 生成校验和
+        working-directory: app
+        run: |
+          cd build/app/outputs/flutter-apk
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: 上传 APK 制品
         uses: actions/upload-artifact@v4
         with:
           name: apk-release
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/flutter-apk/SHA256SUMS.txt
           if-no-files-found: error

@@ -32,6 +32,10 @@ usage() {
 EOF
 }
 
+# P1-5 修复：把整个 case 包进 main() 函数，
+# 否则 update 分支里的 `local old_head new_head` 在脚本顶层会报
+# "local: can only be used in a function"，且因无 set -e 继续执行导致逻辑恒判「有新版本」。
+main() {
 cmd="${1:-status}"
 case "$cmd" in
   start)
@@ -53,7 +57,7 @@ case "$cmd" in
     ;;
   vnc)
     cat <<EOF
-  VNC 地址: 127.0.0.1:$(5900 + ${VNC_DISPLAY#:})
+  VNC 地址: 127.0.0.1:$((5900 + ${VNC_DISPLAY#:}))
   VNC 密码: ${VNC_PASSWORD}
   分辨率:   ${VNC_GEOMETRY}（强制横屏，勿自动适应）
   提示:     Android 侧请用 App 内嵌 VNC 客户端连接
@@ -103,3 +107,6 @@ EOF
     usage; exit 1
     ;;
 esac
+}
+
+main "$@"

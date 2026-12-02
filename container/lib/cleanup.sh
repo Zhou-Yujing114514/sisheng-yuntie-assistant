@@ -10,7 +10,9 @@ cleanup_cache() {
   log "===== 阶段⑤ 清理冗余（保留 VNC/XFCE）====="
   case "$DISTRO" in
     debian|ubuntu)
-      in_container "apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*" || true
+      # P2-23 修复：不再删 /var/lib/apt/lists/*——删掉后绕过 pkg_install 直接 apt 装包
+      # 会失败（"Unable to locate package"）。apt-get clean 已足够清下载缓存。
+      in_container "apt-get clean && rm -rf /tmp/* /var/tmp/*" || true
       ;;
     alpine)
       in_container "apk cache clean && rm -rf /tmp/* /var/tmp/*" || true

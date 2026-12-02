@@ -37,8 +37,23 @@ class KeepAliveService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        startForeground(NOTIFY_ID, buildNotification())
-        ignoreBatteryOptimization()
+        // P1-12 修复：Android 14(API34)+ targetSdk>=34 时必须声明 foregroundServiceType，
+        // 否则 startForeground 抛 MissingForegroundServiceTypeException。
+        // 用 Compat 库按系统版本自动处理（老系统忽略 type 参数）。
+        // FOREGROUND_SERVICE_TYPE_DATA_SYNC 的数值为 0x40000000（API34 引入）。
+        // 用数值常量而非符号，兼容 compileSdk 31；老系统上 ServiceCompat 会安全忽略。
+        val typeDataSync = 0x40000000
+        try {
+            androidx.core.app.ServiceCompat.startForeground(
+                this, NOTIFY_ID, buildNotification(), typeDataSync
+            )
+        } catch (e: Exception) {
+            android.util.Log.w("KeepAliveService", "startForeground compat", e)
+            try { startForeground(NOTIFY_ID, buildNotification()) } catch (e2: Exception) {
+                android.util.Log.e("KeepAliveService", "startForeground failed", e2)
+            }
+        }
+        logBatteryOptimizationState()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -55,7 +70,12 @@ class KeepAliveService : Service() {
             )
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
+        // P1-12 修复：getLaunchIntentForPackage 可能返回 null（包被禁用/定制 ROM），
+        // PendingIntent.getActivity 不接受 null，会 NPE 导致服务启动即崩。加兜底 Intent。
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+            ?: Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
         val pi = PendingIntent.getActivity(
             this, 0, launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or
@@ -71,8 +91,8 @@ class KeepAliveService : Service() {
             .build()
     }
 
-    /** 请求加入电池优化白名单（需求⑨：防杀后台），失败不影响主流程 */
-    private fun ignoreBatteryOptimization() {
+    /** P1-12：只检查并记录电池优化状态（真正的申请在 MainActivity.requestPermissions），不再误导性命名 */
+    private fun logBatteryOptimizationState() {
         try {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
             if (!pm.isIgnoringBatteryOptimizations(packageName)) {

@@ -12,13 +12,18 @@ import 'pages/vnc.dart';
 import 'pages/dashboard.dart';
 import 'pages/about.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // 全局不锁方向：正常页面随系统陀螺仪自由旋转（横竖自适应）。
   // 仅 VNC 页面在 initState 临时锁横屏，退出时由 dispose 恢复自由旋转。
-  SystemChrome.setPreferredOrientations(DeviceOrientation.values);
-  // 需求⑧⑨：启动前台保活服务，降低容器进程被系统回收的概率
-  Bridge.startForegroundService();
+  await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
+  // P2-11：await 保活服务启动并兜底异常，避免插件未就绪时静默失败。
+  // 该调用失败不应阻断 App 启动，故单独 catch。
+  try {
+    await Bridge.startForegroundService();
+  } catch (e) {
+    debugPrint('[Main] 前台服务启动失败（不影响主流程）: $e');
+  }
   runApp(const YuntieApp());
 }
 

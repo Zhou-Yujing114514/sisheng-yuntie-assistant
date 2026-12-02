@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 阶段③：XFCE 桌面 + TigerVNC（1920×1080 强制横屏，鼠标式）
-#        VNC 密码固定 sswwgzs123，随容器启动自启
+#        VNC 密码首次安装时随机生成（见 config.sh），随容器启动自启
+#        P1-8：VNC 只监听回环（-localhost yes），不再暴露到局域网
 # 运行位置：Termux（宿主），内部通过 proot-distro login 执行。
 
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -18,10 +19,14 @@ setup_desktop() {
       ;;
   esac
 
-  # VNC 密码（非交互写入）
-  log "设置 VNC 密码 ..."
+  # VNC 密码（随机生成，见 config.sh；非交互写入 vncpasswd）
+  log "设置 VNC 密码（随机生成）..."
   in_container "mkdir -p /root/.vnc && printf '%s\n%s\n' '${VNC_PASSWORD}' '${VNC_PASSWORD}' | vncpasswd -f > /root/.vnc/passwd && chmod 600 /root/.vnc/passwd"
-  ok "VNC 密码已设置"
+  # P1-8 / P2-1：把 VNC 密码写到 App 可读的公共位置（不含 root 密码），供 App 展示连接信息
+  mkdir -p "$(dirname "$VNC_INFO_FILE")" 2>/dev/null || true
+  printf 'address=127.0.0.1:5901\npassword=%s\ngeometry=%s\n' "$VNC_PASSWORD" "$VNC_GEOMETRY" > "$VNC_INFO_FILE" 2>/dev/null \
+    || warn "VNC 连接信息写入失败（App 将不显示密码，可手动查看 config）"
+  ok "VNC 密码已设置（随机，仅本机）"
 
   # 启动脚本：固定分辨率、非自适应、XFCE 会话
   in_container "mkdir -p /root/.vnc && cat > /root/.vnc/xstartup <<'EOF'
@@ -30,7 +35,7 @@ unset SESSION_MANAGER
 unset DBUS_SESSION_BUS_ADDRESS
 export LANG=${SYSTEM_LOCALE}
 xsetroot -solid grey
-startxfce4 &
+exec startxfce4
 EOF
 chmod +x /root/.vnc/xstartup"
   ok "xstartup 已配置（XFCE 会话）"
@@ -39,7 +44,7 @@ chmod +x /root/.vnc/xstartup"
   in_container "cat > /usr/local/bin/startvnc <<'EOF'
 #!/bin/sh
 export LANG=${SYSTEM_LOCALE}
-vncserver ${VNC_DISPLAY} -geometry ${VNC_GEOMETRY} -depth ${VNC_DEPTH} -localhost no
+vncserver ${VNC_DISPLAY} -geometry ${VNC_GEOMETRY} -depth ${VNC_DEPTH} -localhost yes
 EOF
 chmod +x /usr/local/bin/startvnc
 cat > /usr/local/bin/stopvnc <<'EOF'

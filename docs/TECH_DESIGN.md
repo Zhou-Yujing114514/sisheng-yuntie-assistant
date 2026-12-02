@@ -133,7 +133,7 @@
 ### 阶段 4 · 文案与合规 ✅ 已完成
 - [x] 用户协议、隐私政策 — `TERMS.md`、`PRIVACY.md` + App 内展示
 - [x] 首次使用提示框 + "不再提示"逻辑 — `app/lib/widgets/notice_dialog.dart`
-- [x] README（含固定密码说明）
+- [x] README（仅说明密码随机生成机制，不含具体值）
 
 ---
 

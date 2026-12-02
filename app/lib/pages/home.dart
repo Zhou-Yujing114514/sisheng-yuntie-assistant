@@ -15,12 +15,17 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _nav = 0;
   String _status = '检测中...';
+  bool _starting = false;
 
   @override
   void initState() {
     super.initState();
     _refresh();
-    _firstRunNotices();
+    // P1-15 修复：提示框推迟到首帧之后，不再依赖 await 的时序巧合
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _firstRunNotices();
+    });
   }
 
   Future<void> _refresh() async {
@@ -29,11 +34,27 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _firstRunNotices() async {
+    // P2-1 修复：用户协议不再写死密码，安全须知也不再出现具体值
     await Notice.showOnce(
       context: context,
       key: 'container_safety',
       title: '容器安全须知',
-      message: '容器 root 密码固定为 sswwgzs123，切勿暴露到公网；请勿删除容器内助手所需文件，否则需卸载重装。',
+      message: '容器与 VNC 的访问密码在首次安装时随机生成，可在向导页「VNC 连接信息」中查看。'
+          '请勿将本机服务暴露到公网；请勿删除容器内助手所需文件，否则需卸载重装。',
+      isMounted: () => mounted,
+    );
+  }
+
+  Future<void> _startContainer() async {
+    setState(() => _starting = true);
+    // P0-2 修复：startContainer 现在返回 String（"OK: ..." / "ERR: ..."），不再是 bool
+    final String r = await Bridge.startContainer();
+    await Bridge.startForegroundService();
+    await _refresh();
+    if (!mounted) return;
+    setState(() => _starting = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(r.startsWith('OK') ? '容器启动指令已下发' : r)),
     );
   }
 
@@ -44,7 +65,9 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final bool tablet = MediaQuery.of(context).size.width >= 720;
+    // P2-5 修复：同时判宽高，横屏手机（宽 800 高 400）不会被误判成平板
+    final Size sz = MediaQuery.of(context).size;
+    final bool tablet = sz.width >= 720 && sz.height >= 600;
     return Scaffold(
       appBar: AppBar(
         title: const Text('四生云铁助手'),
@@ -76,7 +99,7 @@ class _HomePageState extends State<HomePage> {
           _modeCard(
             icon: Icons.dashboard_customize,
             title: '模式 B · 代理仪表盘',
-            desc: '在 App 内用仪表盘发送指令，顶部含 VNC 实时预览窗',
+            desc: '在 App 内用仪表盘发送指令（VNC 画面需在模式 A 查看）',
             onTap: () => _openMode('dashboard'),
           ),
         ],
@@ -90,7 +113,7 @@ class _HomePageState extends State<HomePage> {
             labelType: NavigationRailLabelType.all,
             destinations: const <NavigationRailDestination>[
               NavigationRailDestination(icon: Icon(Icons.home), label: Text('主页')),
-              NavigationRailDestination(icon: Icon(Icons.terminal), label: Text('终端')),
+              NavigationRailDestination(icon: Icon(Icons.dashboard), label: Text('仪表盘')),
               NavigationRailDestination(icon: Icon(Icons.info_outline), label: Text('关于')),
             ],
           ),
@@ -114,16 +137,47 @@ class _HomePageState extends State<HomePage> {
                           Expanded(child: _modeCard(
                             icon: Icons.dashboard_customize,
                             title: '模式 B · 代理仪表盘',
-                            desc: 'App 内仪表盘发送指令，含 VNC 预览窗',
+                            desc: 'App 内仪表盘发送指令',
                             onTap: () => _openMode('dashboard'),
                           )),
                         ],
                       ),
                     ],
                   )
+                // P2-6 修复：第 2、3 个目的地不再是空文字，改为可跳转的真实内容入口
                 : _nav == 1
-                    ? const Center(child: Text('终端页（见模式 B 仪表盘内终端）'))
-                    : const Center(child: Text('关于：四生云铁助手 v0.1.0')),
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            const Icon(Icons.dashboard, size: 56, color: AppTheme.primary),
+                            const SizedBox(height: 12),
+                            const Text('代理仪表盘', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () => Navigator.of(context).pushNamed('/dashboard'),
+                              icon: const Icon(Icons.arrow_forward),
+                              label: const Text('进入仪表盘'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            const Icon(Icons.info_outline, size: 56, color: AppTheme.primary),
+                            const SizedBox(height: 12),
+                            const Text('关于四生云铁助手', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 16),
+                            ElevatedButton.icon(
+                              onPressed: () => Navigator.of(context).pushNamed('/about'),
+                              icon: const Icon(Icons.arrow_forward),
+                              label: const Text('打开关于页'),
+                            ),
+                          ],
+                        ),
+                      ),
           ),
         ],
       );
@@ -141,12 +195,10 @@ class _HomePageState extends State<HomePage> {
                   const Text('容器状态', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const Spacer(),
                   ElevatedButton.icon(
-                    onPressed: () async {
-                      await Bridge.startContainer();
-                      await Bridge.startForegroundService();
-                      await _refresh();
-                    },
-                    icon: const Icon(Icons.play_arrow, size: 18),
+                    onPressed: _starting ? null : _startContainer,
+                    icon: _starting
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white))
+                        : const Icon(Icons.play_arrow, size: 18),
                     label: const Text('启动'),
                   ),
                 ],

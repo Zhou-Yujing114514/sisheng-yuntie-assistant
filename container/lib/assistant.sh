@@ -33,8 +33,23 @@ setup_assistant() {
     fi
   else
     log "克隆助手源码（含子模块）..."
-    in_container "git clone --depth 1 --recurse-submodules --shallow-submodules -b ${M7A_REF} ${M7A_REPO} ${M7A_DIR}" \
-      || die "助手源码克隆失败"
+    # P1-14 修复：
+    #  1) 去掉 --shallow-submodules（与 --depth 1 组合会触发 "no commits selected for shallow requests"）；
+    #  2) 主仓库 clone 失败时回退到 gh 代理镜像；
+    #  3) 主仓库失败 die，子模块失败仅 warn（部分功能仍可用）。
+    local cloned=0
+    for repo_url in "${M7A_REPO}" "https://ghfast.top/${M7A_REPO}" "https://gh-proxy.com/${M7A_REPO}"; do
+      log "尝试克隆源：$repo_url"
+      if in_container "timeout 900 git clone --depth 1 -b ${M7A_REF} ${repo_url} ${M7A_DIR}"; then
+        cloned=1
+        break
+      fi
+      in_container "rm -rf ${M7A_DIR}" || true
+    done
+    [ "$cloned" -eq 1 ] || die "助手源码克隆失败（已尝试主站与镜像）"
+    # 子模块分步初始化：失败不致命
+    in_container "cd ${M7A_DIR} && timeout 900 git submodule update --init --depth 1" \
+      || warn "子模块初始化失败（部分高级功能可能不可用，可稍后手动 git submodule update）"
   fi
 
   # 记录当前版本到本地文件，便于审计/排障
@@ -71,8 +86,18 @@ EOF"
 
 setup_browser() {
   log "下载 Chrome for Testing 官方 linux-arm64 chrome + chromedriver ..."
+  # P1-13 修复：改为流式下载 + 流式解压，峰值内存从 ~600MB 降到几 MB，
+  # 避免中低端安卓机（4GB RAM）OOM。下载前检查 MemAvailable，不足则提示。
   in_container "cd ${M7A_DIR} && mkdir -p browser && python3 - <<'PY'
-import json, urllib.request, zipfile, io, os, sys
+import json, urllib.request, zipfile, os, sys, tempfile, shutil
+# 内存预检：低于 800MB 时提示（proot 与宿主共享内存）
+try:
+    with open('/proc/meminfo') as f:
+        avail = int(next(l.split()[1] for l in f if l.startswith('MemAvailable:'))) / 1024
+    if avail < 800:
+        print('WARN: 可用内存 %.0fMB < 800MB，建议关闭其他应用后再下载浏览器' % avail)
+except Exception:
+    pass
 url='https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json'
 try:
     d=json.load(urllib.request.urlopen(url, timeout=30))
@@ -85,14 +110,24 @@ for key,dest in (('chrome','chrome'),('chromedriver','chromedriver')):
     if not link:
         print('WARN: 无 arm64 包', key); continue
     print('下载', key, link)
-    data=urllib.request.urlopen(link, timeout=180).read()
-    z=zipfile.ZipFile(io.BytesIO(data))
-    for n in z.namelist():
-        if n.endswith('/'+dest) or n==dest:
-            target=os.path.join('browser', dest)
-            with open(target,'wb') as f: f.write(z.read(n))
-            os.chmod(target, 0o755)
-            print('installed', target)
+    # 流式下载到临时文件（1MB 一块），不再整包进内存
+    with tempfile.NamedTemporaryFile(suffix='.zip', delete=False) as tmp:
+        tmppath = tmp.name
+    try:
+        with urllib.request.urlopen(link, timeout=300) as resp, open(tmppath, 'wb') as out:
+            shutil.copyfileobj(resp, out, length=1 << 20)
+        with zipfile.ZipFile(tmppath) as z:
+            for n in z.namelist():
+                if n == dest or n.endswith('/' + dest):
+                    target = os.path.join('browser', dest)
+                    with z.open(n) as src, open(target, 'wb') as dst:
+                        shutil.copyfileobj(src, dst, length=1 << 20)
+                    os.chmod(target, 0o755)
+                    print('installed', target)
+                    break
+    finally:
+        try: os.unlink(tmppath)
+        except OSError: pass
 PY" || warn "浏览器下载失败（可手动放置到 ${M7A_DIR}/browser/）"
 
   if in_container "test -x ${M7A_DIR}/browser/chrome"; then

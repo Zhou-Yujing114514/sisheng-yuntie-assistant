@@ -54,11 +54,30 @@ android {
         versionName flutterVersionName
     }
 
+    // P1-11 审计修复：release 使用正式签名，不再用公开的 debug keystore。
+    // 签名材料通过环境变量注入（CI 用 GitHub Secrets）；本地未配置时回退 debug
+    // 以保证 flutter run --release 仍可用，但 CI 会强制要求正式签名（见 build-apk.yml）。
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("YUNTIE_KEYSTORE")
+            if (ksPath != null && ksPath != "" && file(ksPath).exists()) {
+                storeFile file(ksPath)
+                storePassword System.getenv("YUNTIE_STORE_PASS")
+                keyAlias System.getenv("YUNTIE_KEY_ALIAS") ?: "yuntie"
+                keyPassword System.getenv("YUNTIE_KEY_PASS")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            def ksEnv = System.getenv("YUNTIE_KEYSTORE")
+            // 有正式 keystore 就用正式签名；否则回退 debug（仅本地开发）
+            signingConfig (ksEnv != null && ksEnv != "" && file(ksEnv).exists())
+                ? signingConfigs.release : signingConfigs.debug
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

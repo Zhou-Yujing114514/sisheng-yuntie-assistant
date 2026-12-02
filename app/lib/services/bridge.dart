@@ -24,22 +24,25 @@ class Bridge {
     }
   }
 
-  /// 启动容器 + VNC（对应 install.sh 完成后的日常启动）
-  static Future<bool> startContainer() async {
+  /// P0-2 修复：原生侧 runInTermux 返回的是 String（"OK: ..." / "ERR: ..."），
+  /// 之前按 bool 接收会抛 CastError（不是 PlatformException，catch 不住），
+  /// 导致调用链中断且不刷新状态。改为按 String 接收，并兜住类型不匹配。
+  static Future<String> _invokeString(String method, [Map<String, dynamic>? args]) async {
     try {
-      return await _channel.invokeMethod<bool>('startContainer') ?? false;
-    } on PlatformException {
-      return false;
+      return await _channel.invokeMethod<String>(method, args) ?? '';
+    } on PlatformException catch (e) {
+      return 'ERR: ${e.message}';
+    } on TypeError catch (_) {
+      return 'ERR: 桥接返回类型不匹配';
     }
   }
 
-  static Future<bool> stopContainer() async {
-    try {
-      return await _channel.invokeMethod<bool>('stopContainer') ?? false;
-    } on PlatformException {
-      return false;
-    }
-  }
+  /// 启动容器 + VNC（对应 install.sh 完成后的日常启动）
+  static Future<String> startContainer() async =>
+      _invokeString('startContainer');
+
+  static Future<String> stopContainer() async =>
+      _invokeString('stopContainer');
 
   /// 获取容器/助手/VNC 状态，返回 JSON 字符串
   static Future<String> status() async => exec('bash manage.sh status');
@@ -65,22 +68,12 @@ class Bridge {
   }
 
   /// 在 VNC 内启动助手图形界面
-  static Future<bool> launchAssistant() async {
-    try {
-      return await _channel.invokeMethod<bool>('launchAssistant') ?? false;
-    } on PlatformException {
-      return false;
-    }
-  }
+  static Future<String> launchAssistant() async =>
+      _invokeString('launchAssistant');
 
-  /// 向容器内助手发送代理指令（模式 B）
-  static Future<bool> sendCommand(String cmd) async {
-    try {
-      return await _channel.invokeMethod<bool>('sendCommand', {'cmd': cmd}) ?? false;
-    } on PlatformException {
-      return false;
-    }
-  }
+  /// 向容器内助手发送代理指令（模式 B）。cmd 必须是任务白名单 ID。
+  static Future<String> sendCommand(String cmd) async =>
+      _invokeString('sendCommand', {'cmd': cmd});
 
   /// 申请权限（通知/后台/存储）
   static Future<bool> requestPermissions() async {

@@ -8,6 +8,12 @@ import '../services/logger.dart';
 import '../widgets/notice_dialog.dart';
 
 /// 6 步初始化向导，对应需求文档第二节。
+/// 审计修复（2026-12-02）：
+///  - P1-2：安装按钮由日志内容驱动，下发后不立即标完成，防重复下发/进度被覆盖
+///  - P1-3：六步前置校验 + 「重置初始化状态」入口
+///  - P2-3：轮询 in-flight 保护 + 完成标志停止
+///  - P1-7：权限申请 await + 结果反馈
+///  - P2-1：向导文案不再写死密码
 class WizardPage extends StatefulWidget {
   const WizardPage({Key? key}) : super(key: key);
 
@@ -20,6 +26,7 @@ class _WizardPageState extends State<WizardPage> {
   int _step = 0;
   String _distro = 'debian';
   bool _installing = false;
+  bool _polling = false; // P2-3：in-flight 保护
   String _log = '';
   Timer? _logTimer;
   final ScrollController _logScroll = ScrollController();
@@ -33,11 +40,58 @@ class _WizardPageState extends State<WizardPage> {
     '权限申请',
   ];
 
-  void _next() {
+  // P2-3：日志里出现这些标志即认为安装结束，停止轮询
+  static const List<String> _doneMarkers = <String>['安装完成！', '安装完成', '已中止', '执行失败'];
+
+  @override
+  void dispose() {
+    _logTimer?.cancel();
+    _logScroll.dispose();
+    _page.dispose();
+    super.dispose();
+  }
+
+  // ---------- P1-3：六步前置校验 ----------
+  Future<String?> _validateStep(int step) async {
+    switch (step) {
+      case 0: // 选发行版 → 部署助手：协议必须已同意
+        if (!await Prefs.agreementAccepted()) return '请先阅读并同意用户协议与隐私政策';
+        return null;
+      case 1: // 部署助手 → 桌面：必须点过一键安装且日志显示完成
+        if (_log.isEmpty) return '请先点击「一键安装」并等待完成';
+        if (!_log.contains('安装完成')) return '安装尚未完成，请等待 Termux 写入「安装完成」';
+        return null;
+      case 2: // 桌面 → 扫码：校验容器/VNC 状态（桥接不可用时放行）
+        return _checkStatus(<String>['已安装']);
+      case 3: // 扫码 → 清理：校验助手已部署
+        return _checkStatus(<String>['已部署']);
+      case 4: // 清理 → 权限：放行
+        return null;
+      default:
+        return null;
+    }
+  }
+
+  Future<String?> _checkStatus(List<String> required) async {
+    final String s = await Bridge.status();
+    if (s.trim().isEmpty) return null; // 桥接不可用（如测试环境），放行避免死锁
+    for (final String token in required) {
+      if (!s.contains(token)) return '容器状态未就绪（缺少「$token」），请返回检查';
+    }
+    return null;
+  }
+
+  Future<void> _next() async {
+    final String? problem = await _validateStep(_step);
+    if (problem != null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+      return;
+    }
     if (_step < 5) {
       _page.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.ease);
     } else {
-      _finish();
+      await _finish();
     }
   }
 
@@ -48,15 +102,35 @@ class _WizardPageState extends State<WizardPage> {
   }
 
   Future<void> _finish() async {
+    // P1-3：完成时做最终校验——容器必须已安装
+    final String s = await Bridge.status();
+    if (s.trim().isNotEmpty && !s.contains('已安装')) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('容器尚未安装完成，无法结束初始化')),
+      );
+      return;
+    }
     await Prefs.setDistro(_distro);
     await Prefs.setInitialized(true);
     if (!mounted) return;
     await Navigator.of(context).pushReplacementNamed('/home');
   }
 
-  /// 一键安装：调用原生侧执行 container/install.sh。
-  /// 需求⑥：下发后启动轮询，实时滚动显示 Termux 安装日志的进度与 Error。
+  // P1-3：重置初始化状态，给"initialized=true 但没装好"的用户一条自助恢复路径
+  Future<void> _resetInitialized() async {
+    await Prefs.setInitialized(false);
+    await Prefs.setAgreementAccepted(false);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('初始化状态已重置，将返回协议页')),
+    );
+    await Navigator.of(context).pushReplacementNamed('/agreement');
+  }
+
+  // ---------- P1-2 + P2-3：安装流程 ----------
   Future<void> _runInstall() async {
+    if (_installing) return;
     setState(() {
       _installing = true;
       _log = '安装指令已下发，正在读取进度 ...\n';
@@ -65,35 +139,56 @@ class _WizardPageState extends State<WizardPage> {
     final String out = await Bridge.exec('bash install.sh');
     await LogService.write('install', '安装指令返回:\n$out');
 
-    // 每 1.5 秒拉取一次日志尾部，自动滚到底部（实时滚动代码操作区）
-    _logTimer?.cancel();
-    _logTimer = Timer.periodic(const Duration(milliseconds: 1500), (_) async {
-      final String tail = await Bridge.readInstallLog(lines: 120);
+    // P1-2：下发失败立即反馈并恢复按钮；成功则保持 _installing=true，交给轮询判断完成
+    if (!out.startsWith('OK')) {
       if (!mounted) return;
-      setState(() => _log = tail.isEmpty ? '等待 Termux 写入日志 ...' : tail);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_logScroll.hasClients) {
-          _logScroll.animateTo(
-            _logScroll.position.maxScrollExtent,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-          );
-        }
+      setState(() {
+        _installing = false;
+        _log = out; // 失败时显示真实错误，不是"已完成"
       });
-    });
+      return;
+    }
 
-    setState(() {
-      _installing = false;
-      if (out.isNotEmpty) _log = out;
+    _startLogPolling();
+  }
+
+  void _startLogPolling() {
+    _logTimer?.cancel();
+    _logTimer = Timer.periodic(const Duration(seconds: 2), (_) async {
+      // P2-3：in-flight 保护，上一次没结束就不发起下一次
+      if (_polling) return;
+      _polling = true;
+      try {
+        final String tail = await Bridge.readInstallLog(lines: 120);
+        if (!mounted) return;
+        setState(() => _log = tail.isEmpty ? '等待 Termux 写入日志 ...' : tail);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_logScroll.hasClients) {
+            _logScroll.animateTo(
+              _logScroll.position.maxScrollExtent,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+            );
+          }
+        });
+        // P2-3：出现完成/中止标志即停止轮询，恢复按钮
+        if (_doneMarkers.any((String m) => tail.contains(m))) {
+          _logTimer?.cancel();
+          if (mounted) setState(() => _installing = false);
+        }
+      } finally {
+        _polling = false;
+      }
     });
   }
 
-  @override
-  void dispose() {
-    _logTimer?.cancel();
-    _logScroll.dispose();
-    _page.dispose();
-    super.dispose();
+  // ---------- P1-7：权限申请反馈 ----------
+  Future<void> _requestPermissions() async {
+    final bool ok = await Bridge.requestPermissions();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? '权限已授予' : '部分权限被拒绝，可能影响安装与保活')),
+    );
   }
 
   @override
@@ -104,6 +199,13 @@ class _WizardPageState extends State<WizardPage> {
         leading: _step > 0
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: _prev)
             : null,
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.restore),
+            tooltip: '重置初始化状态',
+            onPressed: _resetInitialized,
+          ),
+        ],
       ),
       body: Column(
         children: <Widget>[
@@ -138,7 +240,6 @@ class _WizardPageState extends State<WizardPage> {
     );
   }
 
-  /// 卡片内容可滚动：矮屏/横屏下内容超出时不会把「下一步」按钮挤出屏幕。
   Widget _card({required Widget child}) => SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Card(child: Padding(padding: const EdgeInsets.all(20), child: child)),
@@ -196,7 +297,7 @@ class _WizardPageState extends State<WizardPage> {
           children: <Widget>[
             Text('③ ${_titles[2]}', style: AppTheme.title),
             const SizedBox(height: 12),
-            const Text('安装 XFCE 桌面 + TigerVNC，固定分辨率 1920×1080 强制横屏。VNC 客户端已内置，无需额外下载。'),
+            const Text('安装 XFCE 桌面 + TigerVNC，固定分辨率 1920×1080 强制横屏。VNC 客户端需自行安装。'),
             const SizedBox(height: 16),
             const ListTile(
               leading: Icon(Icons.aspect_ratio, color: AppTheme.primary),
@@ -205,8 +306,8 @@ class _WizardPageState extends State<WizardPage> {
             ),
             const ListTile(
               leading: Icon(Icons.password, color: AppTheme.primary),
-              title: Text('VNC 密码：sswwgzs123'),
-              subtitle: Text('请勿暴露到公网'),
+              title: Text('VNC 密码随机生成'),
+              subtitle: Text('首次安装时随机生成，请在 VNC 页面复制连接信息；请勿暴露到公网'),
             ),
             const SizedBox(height: 16),
             _nextButton(),
@@ -228,6 +329,7 @@ class _WizardPageState extends State<WizardPage> {
                 key: 'qr_login',
                 title: '扫码登录说明',
                 message: '请在 VNC 画面内找到助手显示的二维码，用米游社 APP 扫码。本 App 不会接触你的账号和密码。',
+                isMounted: () => mounted,
               ),
               icon: const Icon(Icons.qr_code),
               label: const Text('查看扫码说明'),
@@ -260,7 +362,7 @@ class _WizardPageState extends State<WizardPage> {
             const Text('为保证容器常驻，需要授权：通知权限、保持后台运行、文件存储权限。'),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: () => Bridge.requestPermissions(),
+              onPressed: _requestPermissions,
               icon: const Icon(Icons.lock_open),
               label: const Text('申请权限'),
             ),

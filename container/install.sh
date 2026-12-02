@@ -18,8 +18,20 @@ set -uo pipefail
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SETUP_DIR}/lib/common.sh"
 
-ONLY_STEP="${1#--step=}"
-[ "$ONLY_STEP" = "$1" ] && ONLY_STEP=""
+# P0-1 修复：set -u 下无参数时 $1 未定义会直接 unbound variable 退出。
+# 用 ${1:-} 给默认值，并仅在 --step= 前缀时取值，否则视为「跑全部」。
+ONLY_STEP="${1:-}"
+case "$ONLY_STEP" in
+  --step=*) ONLY_STEP="${ONLY_STEP#--step=}" ;;
+  *)        ONLY_STEP="" ;;
+esac
+# 步骤名白名单校验：防止 --step=typo 跳过所有步骤却返回成功
+if [ -n "$ONLY_STEP" ]; then
+  case "$ONLY_STEP" in
+    ①|②|③|④|⑤|distro|assistant|desktop|login|cleanup) ;;
+    *) die "未知步骤 --step=$ONLY_STEP（可选：distro/assistant/desktop/login/cleanup）" ;;
+  esac
+fi
 
 run_step() {
   local name="$1" fn="$2"
@@ -40,7 +52,8 @@ banner() {
   帮助 Android 8/9/10 定制系统运行三月七小助手
 ----------------------------------------------------------
   重要提示：
-  1. 容器 root 密码固定为 sswwgzs123 —— 请勿暴露到公网
+  1. 容器 root / VNC 密码在首次安装时随机生成 —— 请勿暴露到公网
+     密码保存在 \$HOME/.yuntie/access.env，VNC 密码另写入下载目录供 App 读取
   2. 请勿删除容器内助手所需文件，否则需卸载重装
   3. 首次运行需要稳定网络（拉取 rootfs + 源码 + 模型）
 ==========================================================
@@ -71,8 +84,14 @@ main() {
     4) 本程序不收集、不中转任何账号密码
   登录完成后回来按回车继续清理 ...
 EOF
-    read -r -p "  登录完成后按 [回车] 继续，或输入 skip 跳过: " ans || true
-    [ "${ans:-}" = "skip" ] && log "用户跳过等待，继续清理"
+    # P2-20 修复：后台执行（App 通过 Termux RUN_COMMAND 下发）时 stdin 不是终端，
+    # read 会立即 EOF 返回空。检测非交互时直接跳过等待，避免"等扫码"形同虚设还刷屏。
+    if [ -t 0 ]; then
+      read -r -p "  登录完成后按 [回车] 继续，或输入 skip 跳过: " ans || true
+      [ "${ans:-}" = "skip" ] && log "用户跳过等待，继续清理"
+    else
+      log "非交互模式（后台下发）：跳过回车等待，扫码请在 VNC 画面内自行完成"
+    fi
   fi
 
   run_step "⑤ 清理缓存"         cleanup_cache

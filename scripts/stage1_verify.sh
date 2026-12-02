@@ -34,12 +34,18 @@ SYNTAX_OK=1
 while IFS= read -r f; do
   if bash -n "$f" 2>>"$RESULT"; then :; else log "语法错误: $f"; SYNTAX_OK=0; fi
 done < <(find "$C" -type f -name '*.sh' | sort)
-[ "$SYNTAX_OK" -eq 1 ] && pass "全部脚本 bash -n 通过" || fail "存在语法错误脚本"
+if [ "$SYNTAX_OK" -eq 1 ]; then
+  pass "全部脚本 bash -n 通过"
+else
+  fail "存在语法错误脚本"
+fi
 
 # 2. config 关键常量
 log "--- 2. 配置完整性 ---"
-check_grep "root 密码固定 sswwgzs123" "$C/config.sh" 'ROOT_PASSWORD.*sswwgzs123'
-check_grep "VNC 密码固定 sswwgzs123" "$C/config.sh" 'VNC_PASSWORD.*sswwgzs123'
+# P2-1 审计修复：密码不再固定，改为首次随机生成并持久化。自检须匹配新机制。
+check_grep "root 密码随机生成" "$C/config.sh" 'ROOT_PASSWORD.*_gen_pw|ROOT_PASSWORD.*urandom'
+check_grep "VNC 密码随机生成" "$C/config.sh" 'VNC_PASSWORD.*_gen_pw|VNC_PASSWORD.*urandom'
+check_grep "密码持久化到状态文件" "$C/config.sh" 'ACCESS_ENV'
 check_grep "三发行版可选" "$C/config.sh" 'debian.*ubuntu.*alpine'
 check_grep "国内镜像源" "$C/config.sh" 'mirrors\.(tuna|aliyun)'
 check_grep "VNC 分辨率 1920x1080" "$C/config.sh" 'VNC_GEOMETRY.*1920x1080'

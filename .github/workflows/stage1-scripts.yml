@@ -16,7 +16,8 @@ on:
 
 jobs:
   stage1-scripts:
-    runs-on: ubuntu-24.04-arm
+    # P2-16：纯静态检查无需 ARM runner，用 ubuntu-latest 更稳（private/额度紧张时不会 queued 超时）
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
@@ -27,12 +28,13 @@ jobs:
         run: |
           echo "架构: $(uname -m)"
 
-      - name: shellcheck（可选，失败不中断）
-        continue-on-error: true
+      - name: shellcheck（P2-16：去除双重屏蔽，静态错误真实阻断）
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck
-          shellcheck container/*.sh container/lib/*.sh scripts/stage1_verify.sh || true
+          # SC1091：source 路径由运行时 SETUP_DIR 拼接，静态无法解析，属误报，排除。
+          # 其余告警（含 P0-1/P1-4/P1-5 同类错误）真实阻断出包。
+          shellcheck --exclude=SC1091 container/*.sh container/lib/*.sh scripts/stage1_verify.sh
 
       - name: 运行阶段 1 自检脚本
         run: bash scripts/stage1_verify.sh
