@@ -3,7 +3,11 @@
 本项目版本号以 `app/pubspec.yaml` 的 `version` 为唯一来源，
 CI 构建时通过 `--dart-define=APP_VERSION` 注入 App「关于」页，避免双份维护。
 
-## v0.1.1（2026-12-02，审计报告 42 项修复）
+## v0.1.1（2026-12-02，审计报告 42 项修复）· 已发布
+
+- 构建：GitHub Actions `Build · Android APK` 云端成功出包（`flutter analyze` 阻断 + `flutter test` + 正式签名逻辑 + `SHA256SUMS.txt` 全部通过）。
+- APK SHA256：`5c47ebb01264b8aa7a0b6459012767ac809b365e9f17f160322416b7662e42b7`。
+- 说明：本轮未配置正式 keystore Secrets，CI 回退 debug 签名（日志有 `::warning`）；如需正式签名请按 `docs/PRIVATE_KEY.md` 之外的签名说明配置 `YUNTIE_KEYSTORE` 等 Secrets。
 
 依据 `SishengYuntie-审计报告-20261202-3.html` 全量修复，四个阶段：
 

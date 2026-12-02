@@ -60,8 +60,9 @@
 
 ## 快速开始
 
-0. **已构建 APK**：可直接从 [Release v0.1.0 直链](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/releases/download/v0.1.0/sisheng-yuntie-assistant-v0.1.0.apk) 下载安装（44MB，arm64/armeabi/x86_64 三架构，
-   SHA256 `4d501c4848d63118ee7ce4e223fb8b562da0705536cbb9fda09574f44db92333`，2026-11-30 重建版，含方向自适应/加密日志/协议同意/实时滚动/换源升级/后台保活/上游跟踪/原创图标）。
+0. **已构建 APK**：可直接从 [Release v0.1.0 直链](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/releases/download/v0.1.0/sisheng-yuntie-assistant-v0.1.0.apk) 下载安装（约 46.7MB，arm64/armeabi/x86_64 多架构，
+   SHA256 `5c47ebb01264b8aa7a0b6459012767ac809b365e9f17f160322416b7662e42b7`，2026-12-02 审计 42 项全量修复版）。
+   校验文件：[SHA256SUMS.txt](https://github.com/Zhou-Yujing114514/sisheng-yuntie-assistant/releases/download/v0.1.0/SHA256SUMS.txt)（含方向自适应/加密日志 v2/协议同意/实时滚动/换源升级/后台保活/原创图标 + 42 项审计修复）。
    亦可在 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品。
 1. **拿 APK**：点击上方 Release 直链，或进入 Actions → `Build · Android APK` → 最新运行 → 下载 `apk-release` 制品。
 2. **安装前置**：设备上先装 Termux，并执行 `pkg update && pkg install -y proot-distro git curl` 与 `termux-setup-storage`。
