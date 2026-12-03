@@ -34,9 +34,14 @@ if [ ! -f "$ACCESS_ENV" ] || ! grep -qF "ROOT_PASSWORD='$ROOT_PASSWORD'" "$ACCES
   printf "ROOT_PASSWORD='%s'\nVNC_PASSWORD='%s'\n" "$ROOT_PASSWORD" "$VNC_PASSWORD" > "$ACCESS_ENV" 2>/dev/null || true
   chmod 600 "$ACCESS_ENV" 2>/dev/null || true
 fi
-# 供 App 读取的 VNC 连接信息（公共目录，无敏感 root 密码）
-# App 侧 MainActivity 会读这个文件展示密码；不含 root 密码。
-VNC_INFO_FILE="${VNC_INFO_FILE:-/sdcard/Download/QGS-Fe-log/vnc.info}"
+# P1-9 审计修复：VNC 密码不再明文写公共 Download。
+# vnc.info 只写 Termux 私有目录（仅本 App/Termux 可读）。App 通过 RUN_COMMAND
+# 让 Termux 复制到公共交换目录临时文件，读后即删（见 MainActivity.vncInfo）。
+VNC_INFO_FILE="${VNC_INFO_FILE:-${_YUNTIE_STATE}/vnc.info}"
+
+# 公共交换目录：只放命令结果/完成标志等【非敏感】数据，供 App 轮询
+EXCHANGE_DIR="${EXCHANGE_DIR:-/sdcard/Download/QGS-Fe-log}"
+INSTALL_DONE="${INSTALL_DONE:-${EXCHANGE_DIR}/install.done}"
 
 # 容器内助手安装路径（遵循 FHS，单一 root 账号）
 M7A_DIR="${M7A_DIR:-/opt/march7th}"

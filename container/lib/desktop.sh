@@ -22,11 +22,13 @@ setup_desktop() {
   # VNC 密码（随机生成，见 config.sh；非交互写入 vncpasswd）
   log "设置 VNC 密码（随机生成）..."
   in_container "mkdir -p /root/.vnc && printf '%s\n%s\n' '${VNC_PASSWORD}' '${VNC_PASSWORD}' | vncpasswd -f > /root/.vnc/passwd && chmod 600 /root/.vnc/passwd"
-  # P1-8 / P2-1：把 VNC 密码写到 App 可读的公共位置（不含 root 密码），供 App 展示连接信息
+  # P1-9 审计修复：vnc.info 只写 Termux 私有目录（config.sh 中 VNC_INFO_FILE 已改为 $_YUNTIE_STATE），
+  # 不再明文落公共 Download。App 通过 RUN_COMMAND 临时复制读后即删。
   mkdir -p "$(dirname "$VNC_INFO_FILE")" 2>/dev/null || true
   printf 'address=127.0.0.1:5901\npassword=%s\ngeometry=%s\n' "$VNC_PASSWORD" "$VNC_GEOMETRY" > "$VNC_INFO_FILE" 2>/dev/null \
-    || warn "VNC 连接信息写入失败（App 将不显示密码，可手动查看 config）"
-  ok "VNC 密码已设置（随机，仅本机）"
+    || warn "VNC 连接信息写入失败"
+  chmod 600 "$VNC_INFO_FILE" 2>/dev/null || true
+  ok "VNC 密码已设置（随机，仅本机私有目录）"
 
   # 启动脚本：固定分辨率、非自适应、XFCE 会话
   in_container "mkdir -p /root/.vnc && cat > /root/.vnc/xstartup <<'EOF'

@@ -44,8 +44,30 @@ class Bridge {
   static Future<String> stopContainer() async =>
       _invokeString('stopContainer');
 
-  /// 获取容器/助手/VNC 状态，返回 JSON 字符串
-  static Future<String> status() async => exec('bash manage.sh status');
+  /// 获取容器/助手/VNC 状态。
+  /// P0-4：先下发 status 命令，再读取真实结果文件（轮询由调用方负责）。
+  static Future<String> requestStatus() async => _invokeString('status');
+
+  /// P0-4：读取命令真实 stdout/stderr（由原生侧从公共交换目录读取）。
+  /// name 对应下发时使用的结果文件名：cmd / status / deploy / install。
+  static Future<String> readCommandResult(String name) async =>
+      _invokeString('readCommandResult', {'name': name});
+
+  /// P0-4：安装是否真正完成（读取 install.done 标志）。
+  static Future<bool> installDone() async {
+    try {
+      return await _channel.invokeMethod<bool>('installDone') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  /// P1-5：把 APK 内置的 container/ 脚本部署到 Termux home（首次安装前调用）。
+  static Future<String> deployScripts() async => _invokeString('deployScripts');
+
+  /// P1-6：下发安装命令（DISTRO/USE_MIRROR 透传），真实结果写 install_result.txt。
+  static Future<String> startInstall(String distro, String mirror) async =>
+      _invokeString('startInstall', {'distro': distro, 'mirror': mirror});
 
   /// 读取安装日志尾部（需求⑥：实时滚动显示进度/Error）。
   /// 原生侧从 /sdcard/yuntie-install.log 读取最后 N 行；失败返回空串。

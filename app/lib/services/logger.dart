@@ -21,7 +21,7 @@ import 'package:pointycastle/asymmetric/api.dart' as pc;
 ///   {"v":2, "alg":"AES-256-CBC+HMAC-SHA256+RSA-2048-OAEP",
 ///    "key":<RSA-OAEP(base64(sessionKey))>, "iv":<base64>,
 ///    "ct":<base64(AES-CBC密文)>, "mac":<base64(HMAC-SHA256(macKey, iv||ct))>}
-///  其中 macKey = HMAC-SHA256(sessionKey, "qgs-mac") 派生，与加密密钥分离。
+///  其中 macKey = HMAC-SHA256(sessionKey, "qgs-mac-v2") 派生，与加密密钥分离。
 class LogService {
   static const MethodChannel _channel = MethodChannel('com.sisheng.yuntie/bridge');
   static const String _folder = 'QGS-Fe-log';

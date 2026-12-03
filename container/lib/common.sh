@@ -24,9 +24,14 @@ ok() { log "[OK] $*"; }
 
 # ---------- 容器内执行 ----------
 # 用法：in_container "apt-get update && apt-get install -y xxx"
+# P1-7 审计修复：Alpine 无 bash，按发行版选择 shell（Alpine 用 sh）。
 in_container() {
-  local script="$1"
-  proot-distro login "$DISTRO" -- bash -lc "$script"
+  local script="$1" shell
+  case "$DISTRO" in
+    alpine) shell="sh" ;;
+    *)      shell="bash" ;;
+  esac
+  proot-distro login "$DISTRO" -- "$shell" -lc "$script"
 }
 
 # 进入容器（交互）

@@ -50,14 +50,32 @@ check_grep "三发行版可选" "$C/config.sh" 'debian.*ubuntu.*alpine'
 check_grep "国内镜像源" "$C/config.sh" 'mirrors\.(tuna|aliyun)'
 check_grep "VNC 分辨率 1920x1080" "$C/config.sh" 'VNC_GEOMETRY.*1920x1080'
 
-# 3. 6 步编排
-log "--- 3. 初始化流程编排 ---"
-check_grep "入口编排①容器" "$C/install.sh" 'setup_distro'
-check_grep "入口编排②助手" "$C/install.sh" 'setup_assistant'
-check_grep "入口编排③桌面" "$C/install.sh" 'setup_desktop'
-check_grep "入口编排⑤清理" "$C/install.sh" 'cleanup_cache'
+# 3. 6 步编排 + P2-11：真正 source 各库并断言函数存在（不再只 grep 字符串）
+log "--- 3. 初始化流程编排（含函数加载实测）---"
+check_grep "入口 source 步骤库" "$C/install.sh" 'source .*lib/distro.sh'
+check_grep "入口 source 助手库" "$C/install.sh" 'source .*lib/assistant.sh'
+check_grep "入口 source 桌面库" "$C/install.sh" 'source .*lib/desktop.sh'
+check_grep "入口 source 清理库" "$C/install.sh" 'source .*lib/cleanup.sh'
 check_grep "扫码初始化引导" "$C/install.sh" '扫码|米游社'
 check_grep "权限申请说明" "$C/install.sh" '权限'
+
+# 真 source：在子 shell 中加载各库，断言四个步骤函数确实存在（P0-1 类断链可被抓到）
+if (
+  set -e
+  export HOME="${HOME:-/tmp}"
+  source "$C/lib/common.sh"
+  source "$C/lib/distro.sh"
+  source "$C/lib/assistant.sh"
+  source "$C/lib/desktop.sh"
+  source "$C/lib/cleanup.sh"
+  for fn in setup_distro setup_assistant setup_desktop cleanup_cache; do
+    declare -F "$fn" >/dev/null 2>&1 || exit 1
+  done
+) >/dev/null 2>&1; then
+  pass "四个步骤函数 source 后真实存在（P0-1 防回归）"
+else
+  fail "步骤函数未定义——install.sh 会 command not found"
+fi
 
 # 4. 发行版适配
 log "--- 4. 发行版适配 ---"
@@ -85,6 +103,36 @@ if grep -qiE 'apt-get remove.*(xfce|vnc)|apk del.*(xfce|vnc)|uninstall.*vnc' "$C
   fail "清理脚本疑似卸载 VNC/XFCE（用户要求保留）"
 else
   pass "清理脚本未卸载 VNC/XFCE"
+fi
+
+# 8. 原生桥安装链路（P0-2/3、P1-5/6/9、P2-13）
+log "--- 8. 原生桥安装链路（安装链路 P0 防回归）---"
+KT="$REPO/app/android/app/src/main/kotlin/com/sisheng/sisheng_yuntie/MainActivity.kt"
+MF="$REPO/app/android/app/src/main/AndroidManifest.xml"
+check_grep "RUN_COMMAND 显式 Service 组件" "$KT" 'setClassName\("com.termux", "com.termux.app.RunCommandService"\)'
+check_grep "用 startService 而非 startActivity" "$KT" 'startForegroundService\(intent\)|startService\(intent\)'
+check_grep "结果文件回传" "$KT" 'readCommandResult|_result.txt'
+check_grep "脚本下发 deployScripts" "$KT" 'deployScripts'
+check_grep "VNC 密码私有目录" "$KT" '\.yuntie/vnc.info|vnc_exchange.tmp'
+check_grep "助手指令 after-finish None" "$KT" 'after-finish None'
+check_grep "Manifest RUN_COMMAND 权限" "$MF" 'com.termux.permission.RUN_COMMAND'
+
+# 9. assets 脚本副本与 container/ 源保持一致（P1-5 双份维护防漂移）
+log "--- 9. APK assets 脚本与源一致 ---"
+ASSETS="$REPO/app/assets/container"
+if [ -d "$ASSETS" ]; then
+  SYNC_OK=1
+  for f in install.sh manage.sh config.sh lib/common.sh lib/distro.sh lib/assistant.sh lib/desktop.sh lib/cleanup.sh; do
+    if [ -f "$C/$f" ] && [ -f "$ASSETS/$f" ]; then
+      cmp -s "$C/$f" "$ASSETS/$f" || { log "不一致: $f"; SYNC_OK=0; }
+    else
+      log "缺失: $f（源或 assets）"; SYNC_OK=0
+    fi
+  done
+  if [ "$SYNC_OK" -eq 1 ]; then pass "assets 脚本与 container/ 源一致"
+  else fail "assets 脚本与源不一致，请运行 scripts/sync_assets.sh"; fi
+else
+  fail "缺少 app/assets/container 目录"
 fi
 
 log "===== 结论 ====="

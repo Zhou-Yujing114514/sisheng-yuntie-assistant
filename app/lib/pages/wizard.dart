@@ -73,10 +73,14 @@ class _WizardPageState extends State<WizardPage> {
   }
 
   Future<String?> _checkStatus(List<String> required) async {
-    final String s = await Bridge.status();
-    if (s.trim().isEmpty) return null; // 桥接不可用（如测试环境），放行避免死锁
-    for (final String token in required) {
-      if (!s.contains(token)) return '容器状态未就绪（缺少「$token」），请返回检查';
+    // P0-4：用真实完成标志，而非假的 "OK: 已下发" 字符串。
+    // 测试环境（原生桥不可用）下 installDone() 返回 false，此时放行避免死锁。
+    final bool done = await Bridge.installDone();
+    if (!done) {
+      // 仍未完成：读结果文件给出更具体的提示
+      final String result = await Bridge.readCommandResult('install');
+      if (result.startsWith('ERR')) return result;
+      return '容器尚未安装完成，请先完成「一键安装」';
     }
     return null;
   }
@@ -102,9 +106,9 @@ class _WizardPageState extends State<WizardPage> {
   }
 
   Future<void> _finish() async {
-    // P1-3：完成时做最终校验——容器必须已安装
-    final String s = await Bridge.status();
-    if (s.trim().isNotEmpty && !s.contains('已安装')) {
+    // P0-4：完成校验改为真实 install.done 标志
+    final bool done = await Bridge.installDone();
+    if (!done) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('容器尚未安装完成，无法结束初始化')),
@@ -128,27 +132,33 @@ class _WizardPageState extends State<WizardPage> {
     await Navigator.of(context).pushReplacementNamed('/agreement');
   }
 
-  // ---------- P1-2 + P2-3：安装流程 ----------
+  // ---------- P1-2 + P2-3 + P0-4：安装流程 ----------
   Future<void> _runInstall() async {
     if (_installing) return;
     setState(() {
       _installing = true;
-      _log = '安装指令已下发，正在读取进度 ...\n';
+      _log = '正在部署容器脚本到 Termux ...\n';
     });
-    await LogService.write('install', '下发安装指令: bash install.sh (distro=$_distro)');
-    final String out = await Bridge.exec('bash install.sh');
-    await LogService.write('install', '安装指令返回:\n$out');
 
-    // P1-2：下发失败立即反馈并恢复按钮；成功则保持 _installing=true，交给轮询判断完成
-    if (!out.startsWith('OK')) {
+    // P1-5：先把 APK 内置脚本写进 Termux home（首次安装必须）
+    final String deploy = await Bridge.deployScripts();
+    await LogService.write('install', '脚本部署: $deploy');
+    if (deploy.startsWith('ERR')) {
       if (!mounted) return;
-      setState(() {
-        _installing = false;
-        _log = out; // 失败时显示真实错误，不是"已完成"
-      });
+      setState(() { _installing = false; _log = deploy; });
       return;
     }
 
+    if (!mounted) return;
+    setState(() => _log = '脚本已下发，正在启动安装（DISTRO=$_distro）...\n');
+    // P1-6：带发行版与镜像源透传；P0-4：真实结果写 install_result.txt
+    final String out = await Bridge.startInstall(_distro, 'tuna');
+    await LogService.write('install', '安装指令返回: $out');
+    if (!out.startsWith('OK')) {
+      if (!mounted) return;
+      setState(() { _installing = false; _log = out; });
+      return;
+    }
     _startLogPolling();
   }
 
@@ -159,9 +169,15 @@ class _WizardPageState extends State<WizardPage> {
       if (_polling) return;
       _polling = true;
       try {
+        // P0-4：读真实命令结果 + 安装日志
+        final String result = await Bridge.readCommandResult('install');
         final String tail = await Bridge.readInstallLog(lines: 120);
+        final bool done = await Bridge.installDone();
         if (!mounted) return;
-        setState(() => _log = tail.isEmpty ? '等待 Termux 写入日志 ...' : tail);
+        final String shown = result.isNotEmpty
+            ? result
+            : (tail.isEmpty ? '等待 Termux 写入日志 ...' : tail);
+        setState(() => _log = shown);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_logScroll.hasClients) {
             _logScroll.animateTo(
@@ -171,8 +187,8 @@ class _WizardPageState extends State<WizardPage> {
             );
           }
         });
-        // P2-3：出现完成/中止标志即停止轮询，恢复按钮
-        if (_doneMarkers.any((String m) => tail.contains(m))) {
+        // P0-4：以 install.done 标志为准判定完成；错误标志也停止轮询
+        if (done || _doneMarkers.any((String m) => shown.contains(m))) {
           _logTimer?.cancel();
           if (mounted) setState(() => _installing = false);
         }

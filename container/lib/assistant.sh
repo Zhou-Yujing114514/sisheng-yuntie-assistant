@@ -12,8 +12,12 @@ setup_assistant() {
   # ---- 基础工具：git / curl / python / uv ----
   log "安装基础工具 ..."
   pkg_install "git curl ca-certificates python3 python3-pip"
-  in_container "command -v uv >/dev/null 2>&1 || python3 -m pip install --break-system-packages -q uv" \
-    || die "uv 安装失败"
+  # P1-10 审计修复：Ubuntu 22.04 自带 pip 22 不支持 --break-system-packages，
+  # 改用 uv 官方安装脚本（curl | sh），兼容 Debian/Ubuntu/Alpine。
+  in_container "command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh" \
+    || die "uv 安装失败（请检查网络或科学上网）"
+  # 官方脚本装到 ~/.local/bin，链接到 /usr/local/bin 保证后续每次 login 都能找到 uv
+  in_container "command -v uv >/dev/null 2>&1 || ln -sf /root/.local/bin/uv /usr/local/bin/uv" || true
 
   # ---- 拉取源码（含子模块）----
   # 需求⑤：跟随官方更新，不定死版本；每次安装都尝试更新并记录版本，

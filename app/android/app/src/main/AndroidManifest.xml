@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- P0-3：Termux RUN_COMMAND 自定义权限，缺失会被 Termux 拒绝调用 -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
     <!-- Termux RUN_COMMAND 服务查询（Android 11+ 包可见性） -->
     <queries>
         <package android:name="com.termux" />

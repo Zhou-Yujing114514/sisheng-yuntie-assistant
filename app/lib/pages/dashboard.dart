@@ -79,10 +79,16 @@ class _DashboardPageState extends State<DashboardPage> {
           false;
       if (!confirm) return;
     }
-    final String out = await Bridge.exec(cmd);
+    // P0-4：下发命令后读真实结果文件（异步，短暂等待）
+    final String dispatched = await Bridge.exec(cmd);
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    final String out = await Bridge.readCommandResult('cmd');
     if (!mounted) return;
     setState(() {
-      _termLog.addAll(<String>['\$ $cmd', out.trim().isEmpty ? '(无输出)' : out.trim()]);
+      _termLog.addAll(<String>[
+        '\$ $cmd',
+        out.trim().isEmpty ? dispatched : out.trim(),
+      ]);
       // P2-2：超过上限就裁掉最早的
       if (_termLog.length > _maxLogLines) {
         _termLog.removeRange(0, _termLog.length - _maxLogLines);

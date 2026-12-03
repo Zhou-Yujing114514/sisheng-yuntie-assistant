@@ -25,3 +25,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # P1-5：把容器脚本打进 APK，首次安装由原生层写入 Termux home
+  assets:
+    - assets/container/install.sh
+    - assets/container/manage.sh
+    - assets/container/config.sh
+    - assets/container/lib/common.sh
+    - assets/container/lib/distro.sh
+    - assets/container/lib/assistant.sh
+    - assets/container/lib/desktop.sh
+    - assets/container/lib/cleanup.sh

@@ -9,40 +9,68 @@
 #   ⑥ 权限申请说明
 #
 # 用法：
-#   bash install.sh                        # 默认 debian
-#   DISTRO=ubuntu bash install.sh          # 指定发行版
-#   USE_MIRROR=aliyun bash install.sh      # 换阿里源
-#   bash install.sh --step distro          # 只跑某一步（调试用）
+#   bash install.sh                          # 默认 debian，跑全部
+#   DISTRO=ubuntu bash install.sh            # 指定发行版
+#   USE_MIRROR=aliyun bash install.sh        # 换阿里源
+#   bash install.sh --step distro            # 只跑某一步（调试用，空格/等号均可）
+#   bash install.sh --step=distro            # 同上
+# 短 id：distro / assistant / desktop / login / cleanup
 
 set -uo pipefail
 SETUP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SETUP_DIR}/lib/common.sh"
 
-# P0-1 修复：set -u 下无参数时 $1 未定义会直接 unbound variable 退出。
-# 用 ${1:-} 给默认值，并仅在 --step= 前缀时取值，否则视为「跑全部」。
-ONLY_STEP="${1:-}"
+# P0-1 修复：必须 source 各步骤库，否则 setup_* 函数未定义，第一步就 die。
+source "${SETUP_DIR}/lib/common.sh"
+source "${SETUP_DIR}/lib/distro.sh"
+source "${SETUP_DIR}/lib/assistant.sh"
+source "${SETUP_DIR}/lib/desktop.sh"
+source "${SETUP_DIR}/lib/cleanup.sh"
+
+# 防御性断言：任何步骤库缺失函数在加载时就暴露，而不是运行到一半才 command not found。
+for _fn in setup_distro setup_assistant setup_desktop cleanup_cache; do
+  if ! declare -F "$_fn" >/dev/null 2>&1; then
+    echo "FATAL: 步骤函数 $_fn 未定义，脚本库加载失败" >&2
+    exit 1
+  fi
+done
+unset _fn
+
+# P1-8 修复：统一 --step 解析（空格与等号都支持），白名单用短 id。
+ONLY_STEP=""
+if [ "$#" -gt 0 ]; then
+  case "$1" in
+    --step=*)   ONLY_STEP="${1#--step=}" ;;
+    --step)     ONLY_STEP="${2:-}" ;;
+    distro|assistant|desktop|login|cleanup) ONLY_STEP="$1" ;;
+    "")         ONLY_STEP="" ;;
+    *)          die "未知参数 $1（用法：bash install.sh [--step distro|assistant|desktop|login|cleanup]）" ;;
+  esac
+fi
+# 中文别名兼容旧文档
 case "$ONLY_STEP" in
-  --step=*) ONLY_STEP="${ONLY_STEP#--step=}" ;;
-  *)        ONLY_STEP="" ;;
+  ①|"① 安装容器") ONLY_STEP="distro" ;;
+  ②|"② 部署助手") ONLY_STEP="assistant" ;;
+  ③|"③ 桌面与VNC") ONLY_STEP="desktop" ;;
+  ④|"④ 扫码初始化") ONLY_STEP="login" ;;
+  ⑤|"⑤ 清理缓存") ONLY_STEP="cleanup" ;;
 esac
-# 步骤名白名单校验：防止 --step=typo 跳过所有步骤却返回成功
 if [ -n "$ONLY_STEP" ]; then
   case "$ONLY_STEP" in
-    ①|②|③|④|⑤|distro|assistant|desktop|login|cleanup) ;;
+    distro|assistant|desktop|login|cleanup) ;;
     *) die "未知步骤 --step=$ONLY_STEP（可选：distro/assistant/desktop/login/cleanup）" ;;
   esac
 fi
 
 run_step() {
-  local name="$1" fn="$2"
-  if [ -n "$ONLY_STEP" ] && [ "$ONLY_STEP" != "$name" ]; then
-    log "跳过步骤 $name（--step=$ONLY_STEP）"; return 0
+  local id="$1" label="$2" fn="$3"
+  if [ -n "$ONLY_STEP" ] && [ "$ONLY_STEP" != "$id" ]; then
+    log "跳过步骤 $id（--step=$ONLY_STEP）"; return 0
   fi
   log ""
   log "############################################"
-  log "# $name"
+  log "# $label"
   log "############################################"
-  $fn || die "步骤【$name】执行失败，已中止。修复后可重新运行（脚本幂等）。"
+  "$fn" || die "步骤【$label】执行失败，已中止。修复后可重新运行（脚本幂等）。"
 }
 
 banner() {
@@ -53,7 +81,8 @@ banner() {
 ----------------------------------------------------------
   重要提示：
   1. 容器 root / VNC 密码在首次安装时随机生成 —— 请勿暴露到公网
-     密码保存在 \$HOME/.yuntie/access.env，VNC 密码另写入下载目录供 App 读取
+     密码保存在 \$HOME/.yuntie/access.env，VNC 密码写入 \$HOME/.yuntie/vnc.info
+     （不再写公共下载目录，避免其他 App 读取）
   2. 请勿删除容器内助手所需文件，否则需卸载重装
   3. 首次运行需要稳定网络（拉取 rootfs + 源码 + 模型）
 ==========================================================
@@ -66,12 +95,16 @@ main() {
 
   need_cmd proot-distro "pkg update && pkg install -y proot-distro"
 
-  run_step "① 安装容器"         setup_distro
-  run_step "② 部署助手"         setup_assistant
-  run_step "③ 桌面与VNC"        setup_desktop
+  # 记录当前发行版到公共交换目录，供 App 原生侧 sendCommand 选择 login 目标
+  mkdir -p "$EXCHANGE_DIR" 2>/dev/null || true
+  printf '%s\n' "$DISTRO" > "$EXCHANGE_DIR/distro.txt" 2>/dev/null || true
+
+  run_step distro    "① 安装容器"      setup_distro
+  run_step assistant "② 部署助手"      setup_assistant
+  run_step desktop   "③ 桌面与VNC"     setup_desktop
 
   # ④ 扫码登录引导（交互提示，不自动执行）
-  if [ -z "$ONLY_STEP" ] || [ "$ONLY_STEP" = "④ 扫码初始化" ]; then
+  if [ -z "$ONLY_STEP" ] || [ "$ONLY_STEP" = "login" ]; then
     log ""
     log "############################################"
     log "# ④ 扫码初始化（需用户操作）"
@@ -94,7 +127,7 @@ EOF
     fi
   fi
 
-  run_step "⑤ 清理缓存"         cleanup_cache
+  run_step cleanup   "⑤ 清理缓存"      cleanup_cache
 
   # ⑥ 权限说明
   log ""
@@ -107,6 +140,15 @@ EOF
     - 后台运行 / 电池优化白名单（防止容器被杀）
     - 文件存储权限（读写 /sdcard 日志与配置）
 EOF
+
+  # P0-4：安装完成标志，供 App 轮询判定真实完成（而非依赖假的 "OK" 字符串）。
+  # 写在公共交换目录（App 可读）；仅在跑全部（无 --step）时写，调试单步不污染完成状态。
+  if [ -z "$ONLY_STEP" ]; then
+    mkdir -p "$EXCHANGE_DIR" 2>/dev/null || true
+    : > "$EXCHANGE_DIR/step_result.txt" 2>/dev/null || true
+    printf 'DONE\n' > "$INSTALL_DONE" 2>/dev/null || true
+    log "已写入完成标志: $INSTALL_DONE"
+  fi
 
   log ""
   log "=============================================="

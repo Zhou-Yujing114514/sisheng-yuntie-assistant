@@ -39,7 +39,14 @@ class _VncPageState extends State<VncPage> {
   }
 
   Future<void> _load() async {
-    final Map<String, dynamic> info = await Bridge.vncInfo();
+    // P1-9：原生 vncInfo 通过 RUN_COMMAND 异步复制私有 vnc.info，
+    // 首次可能为空，做有限次重试（最多 ~4 次）直到拿到密码。
+    Map<String, dynamic> info = <String, dynamic>{};
+    for (int i = 0; i < 4; i++) {
+      info = await Bridge.vncInfo();
+      if ((info['password'] ?? '').toString().isNotEmpty) break;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
     if (mounted) setState(() => _info = info);
     // P1-15 修复：推迟到首帧之后
     WidgetsBinding.instance.addPostFrameCallback((_) {

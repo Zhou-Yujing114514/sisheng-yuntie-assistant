@@ -29,8 +29,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _refresh() async {
-    final String s = await Bridge.status();
-    if (mounted) setState(() => _status = s.trim().isEmpty ? '未知' : s);
+    // P0-4：下发 status 命令后读真实结果文件（异步，首次可能为空则保留旧值）
+    await Bridge.requestStatus();
+    await Future<void>.delayed(const Duration(milliseconds: 800));
+    final String s = await Bridge.readCommandResult('status');
+    if (mounted) {
+      setState(() {
+        if (s.trim().isNotEmpty) {
+          _status = s;
+        } else if (_status.isEmpty) {
+          _status = '未知';
+        }
+      });
+    }
   }
 
   Future<void> _firstRunNotices() async {
@@ -93,7 +104,7 @@ class _HomePageState extends State<HomePage> {
           _modeCard(
             icon: Icons.screen_share,
             title: '模式 A · VNC 直接处理',
-            desc: '全屏进入容器桌面，直接操作小助手（1920×1080 强制横屏）',
+            desc: '用第三方 VNC 客户端连接 1920×1080 横屏容器桌面操作助手（本 App 暂未内嵌画面）',
             onTap: () => _openMode('vnc'),
           ),
           _modeCard(
@@ -131,7 +142,7 @@ class _HomePageState extends State<HomePage> {
                           Expanded(child: _modeCard(
                             icon: Icons.screen_share,
                             title: '模式 A · VNC 直接处理',
-                            desc: '全屏进入容器桌面，直接操作小助手',
+                            desc: '第三方 VNC 客户端连接容器桌面（App 暂未内嵌画面）',
                             onTap: () => _openMode('vnc'),
                           )),
                           Expanded(child: _modeCard(
