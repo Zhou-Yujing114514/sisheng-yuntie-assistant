@@ -3,7 +3,10 @@
 本项目版本号以 `app/pubspec.yaml` 的 `version` 为唯一来源，
 CI 构建时通过 `--dart-define=APP_VERSION` 注入 App「关于」页，避免双份维护。
 
-## v0.1.2（2026-12-03，安装链路端到端修复）
+## v0.1.2（2026-12-03，安装链路端到端修复）· 已发布
+
+- 构建：GitHub Actions `Build · Android APK` 云端成功出包（`flutter analyze` 阻断 + `flutter test` + 签名构建 + `SHA256SUMS.txt` 全绿）。
+- APK SHA256：`93c24c9f01b945dc64578321b1362261976096a94eb7f138d558c11b58765705`。
 
 依据第二轮审查（4×P0 + 9×P1/P2）——上一版虽通过静态自检，但安装链路实际从未打通：
 
