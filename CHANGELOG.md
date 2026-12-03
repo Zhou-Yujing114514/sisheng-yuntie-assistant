@@ -3,6 +3,24 @@
 本项目版本号以 `app/pubspec.yaml` 的 `version` 为唯一来源，
 CI 构建时通过 `--dart-define=APP_VERSION` 注入 App「关于」页，避免双份维护。
 
+## v0.1.2（2026-12-03，安装链路端到端修复）
+
+依据第二轮审查（4×P0 + 9×P1/P2）——上一版虽通过静态自检，但安装链路实际从未打通：
+
+- **P0-1**：`install.sh` 只 source `common.sh`，四个 `setup_*` 函数未定义 → 补 4 行 source + 函数存在性断言。
+- **P0-2**：Termux `RUN_COMMAND` 是 Service，却用 `startActivity` → 改 `startService` + `setClassName("com.termux","com.termux.app.RunCommandService")`。
+- **P0-3**：Manifest 缺 `com.termux.permission.RUN_COMMAND` → 补声明 + 动态申请。
+- **P0-4**：`exec/status` 恒返回假 `"OK"` → 命令 stdout/stderr 重定向到公共交换目录结果文件，App 轮询读真实输出；`install.done` 标志驱动向导完成校验。
+- **P1-5**：容器脚本从未下发到 Termux → 打进 APK assets，首次运行 `deployScripts()` 写入 Termux home。
+- **P1-6**：发行版选择无效 → `startInstall` 透传 `DISTRO`/`USE_MIRROR`。
+- **P1-7**：Alpine 无 bash → 按发行版选 `sh`/`bash`；`sendCommand` 读 `distro.txt` 选 shell。
+- **P1-8**：`--step` 名称不匹配 → 统一短 id map，空格/等号/中文别名兼容。
+- **P1-9**：VNC 密码明文落公共 Download → 只写 Termux 私有 `vnc.info`，App 经临时交换文件读后即删。
+- **P1-10**：Ubuntu 22.04 pip22 不支持 `--break-system-packages` → uv 改官方安装脚本。
+- **P2-11/12/13**：CI 自检真正 source 并断言函数存在、加原生桥检查与 assets 一致性校验；修 3 处文档不符；助手指令固定 `--after-finish None`。
+
+验证：`flutter analyze` 零问题、`flutter test` 3 项通过、`bash -n`/shellcheck 全过、`STAGE1_PASS`（含 P0 防回归断言）、`--step` 参数与分支实测正确。
+
 ## v0.1.1（2026-12-02，审计报告 42 项修复）· 已发布
 
 - 构建：GitHub Actions `Build · Android APK` 云端成功出包（`flutter analyze` 阻断 + `flutter test` + 正式签名逻辑 + `SHA256SUMS.txt` 全部通过）。
