@@ -191,10 +191,13 @@ class MainActivity : FlutterActivity() {
             pubStaging.mkdirs()
             copyTree(staging, pubStaging)
 
-            val cmd = "mkdir -p $scriptsDir/container/lib && " +
-                "cp -f $pubStaging/*.sh $scriptsDir/container/ 2>/dev/null; " +
-                "cp -f $pubStaging/lib/*.sh $scriptsDir/container/lib/ 2>/dev/null; " +
-                "chmod +x $scriptsDir/container/*.sh $scriptsDir/container/lib/*.sh 2>/dev/null; " +
+            // 提取到局部变量：Kotlin 字符串里 $scriptsDir 是函数引用（编译错误），需具体值
+            val home = scriptsDir()
+            val stagingPath = pubStaging.absolutePath
+            val cmd = "mkdir -p $home/container/lib && " +
+                "cp -f $stagingPath/*.sh $home/container/ 2>/dev/null; " +
+                "cp -f $stagingPath/lib/*.sh $home/container/lib/ 2>/dev/null; " +
+                "chmod +x $home/container/*.sh $home/container/lib/*.sh 2>/dev/null; " +
                 "echo SCRIPTS_DEPLOYED_$count"
             runInTermux(cmd, "deploy")
             "OK: 已下发脚本部署（$count 个），请轮询 deploy_result.txt 确认"
